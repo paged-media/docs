@@ -5,18 +5,36 @@ import { site } from '@/lib/site';
 export const dynamic = 'force-static';
 
 // Crawling is allowed site-wide; every page is indexable (lib/metadata.ts).
-// AI answer-engine crawlers, allowed explicitly (GEO). They are already covered
-// by the `*` rule, but naming them documents intent and gives a single place to
-// restrict a specific bot later.
-const AI_CRAWLERS = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-Web', 'PerplexityBot', 'Google-Extended', 'CCBot', 'Applebot-Extended'];
+// AI answer-engine crawlers are named (GEO): the `*` line already covers them,
+// but naming them documents intent. They share ONE group with `*`, because a
+// crawler obeys only the most specific group that names it: a rule added here
+// reaches every crawler. To restrict one of them later, move it into a group
+// of its own. Nothing is disallowed. paged.media's robots.txt follows the
+// same policy.
+const AI_CRAWLERS = [
+  'GPTBot',
+  'OAI-SearchBot',
+  'ChatGPT-User',
+  'ClaudeBot',
+  'Claude-SearchBot',
+  'Claude-User',
+  'PerplexityBot',
+  'Perplexity-User',
+  'Google-Extended',
+  'Applebot-Extended',
+  'CCBot',
+  'DuckAssistBot',
+  'meta-externalagent',
+  'MistralAI-User',
+  'Amazonbot',
+];
 
+// No `Host:` line: it was a Yandex-only directive (retired there in 2018) that
+// other crawlers ignore; the canonical tags and the pages.dev noindex header
+// (public/_headers) already name the one host that ranks.
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: [
-      { userAgent: '*', allow: '/' },
-      ...AI_CRAWLERS.map((userAgent) => ({ userAgent, allow: '/' })),
-    ],
+    rules: [{ userAgent: ['*', ...AI_CRAWLERS], allow: '/' }],
     sitemap: `${site.origin}/sitemap.xml`,
-    host: site.origin,
   };
 }
