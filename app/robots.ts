@@ -1,5 +1,4 @@
 import type { MetadataRoute } from 'next';
-import { site } from '@/lib/site';
 
 // Emit a static robots.txt into the export (output: 'export').
 export const dynamic = 'force-static';
@@ -32,9 +31,11 @@ const AI_CRAWLERS = [
 // No `Host:` line: it was a Yandex-only directive (retired there in 2018) that
 // other crawlers ignore; the canonical tags and the pages.dev noindex header
 // (public/_headers) already name the one host that ranks.
+// No `Sitemap:` line either, by owner decision: /sitemap.xml is still built
+// (app/sitemap.ts); submit it in the search engines' webmaster tools, because
+// no crawler finds it through this file.
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [{ userAgent: ['*', ...AI_CRAWLERS], allow: '/' }],
-    sitemap: `${site.origin}/sitemap.xml`,
   };
 }
