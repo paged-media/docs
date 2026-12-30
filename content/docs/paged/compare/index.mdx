@@ -6,7 +6,7 @@ diataxis: explanation
 status: published
 owner: paged-docs
 describes: [round-tripping, package-anatomy, scripting, plugin-platform, data]
-reviewed: "2026-11-21"
+reviewed: "2026-12-30"
 ---
 
 **How does Paged compare to InDesign, QuarkXPress, Affinity, Scribus, and DesignCraft?**
@@ -47,7 +47,9 @@ platform. **None of them is simultaneously open-format and
 automation-first.** Paged is built for exactly that corner: an open `.paged`
 container that is always a valid IDML package, a public plugin SDK, and a
 scriptable, headless-friendly, web-native engine — so documents are automatable
-and interchangeable rather than locked in a single vendor's app.
+and interchangeable rather than locked in a single vendor's app. The SDK is young:
+Paged's editor loads only its built-in modules for now, and a plugin of your own
+runs in its tests and on the command line.
 
 <ComparisonMethodology />
 
@@ -85,7 +87,8 @@ For depth today, InDesign with InDesign Server plus EasyCatalog or priint. For a
 open, scriptable, headless-friendly foundation without per-seat lock-in, Paged is
 designed for exactly this: data bindings and batch plans ship today, while
 InDesign-style Data Merge, record flow, transforms over the data and checks of the
-placed content before print are experimental
+placed content before print are experimental, and a person's sign-off before a run
+is published is on `main`, for the release after 0.90.0
 (see [paged.data](/docs/paged/plugins/data)).
 
 **Is Paged ready to replace InDesign?**

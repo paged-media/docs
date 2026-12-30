@@ -1,22 +1,36 @@
 ---
 title: Your first plugin
-description: Build a working Paged plugin from scratch — manifest, activate entry point, a command with a keyboard shortcut, and a clean teardown — in about forty lines.
+description: Build a working Paged plugin from scratch — a manifest, one command with a shortcut, a test against the SDK's fake editor, and a run on a real document.
 tier: intermediate
 diataxis: tutorial
 status: published
 owner: paged-docs
+reviewed: "2026-12-30"
 ---
 
-**Forty lines from empty file to a working, removable plugin.** This tutorial
-builds a minimal bundle: it contributes one command with a keyboard shortcut
-that inspects the current selection and reports through the plugin's logger.
-Small, but it exercises the whole lifecycle — manifest, activation, namespaced
-contribution, and structural teardown.
+**From an empty directory to a working, removable plugin.** This tutorial builds
+a minimal bundle: it contributes one command that inspects the current selection
+and says what it found. Small, but it exercises the whole lifecycle — manifest,
+activation, namespaced contribution, and teardown.
 
-## 1 · The manifest
+You need Node 24 or later, which runs the TypeScript files as they are.
 
-A plugin's identity is a `manifest.json` — serializable, schema-validated, and
-honest about what the plugin intends to do:
+## 1 · Scaffold
+
+```bash
+npx -p @paged-media/plugin-sdk paged-plugin init hello-paged \
+  --id com.example.hello --name "Hello Paged"
+cd hello-paged
+npm install
+```
+
+This writes a package with a manifest, a bundle, a test and a `tsconfig.json`.
+The next steps replace three of its files.
+
+## 2 · The manifest
+
+A plugin's identity is a manifest — serializable, schema-validated, and honest
+about what the plugin intends to do. Write `src/manifest.json`:
 
 ```json
 {
@@ -25,108 +39,192 @@ honest about what the plugin intends to do:
   "version": "0.1.0",
   "apiVersion": "^0.2",
   "capabilities": {
-    "document": { "read": "broad", "write": "scoped" },
+    "document": { "read": "broad" },
     "keybindings": true
   },
   "contributes": {
-    "commands": ["com.example.hello.command.report"]
+    "commands": ["com.example.hello.command.report"],
+    "objectModel": {
+      "kinds": [],
+      "commands": [
+        {
+          "id": "com.example.hello.command.report",
+          "title": "Report selection",
+          "args": { "kind": "struct", "fields": {} }
+        }
+      ]
+    }
   }
 }
 ```
 
 Three things matter here:
 
-- **`id` is reverse-DNS** and doubles as the namespace: every id this bundle
-  registers must start with `com.example.hello.` — the host enforces it.
+- **`id` is reverse-DNS** and doubles as the namespace: the ids this bundle
+  registers start with `com.example.hello.` — the host enforces it.
 - **`apiVersion`** is a range against the contract's API version. The host
   refuses to load a bundle whose range it cannot satisfy — loudly, at load.
-- **`contributes` declares, code registers.** The manifest is the reviewable
-  claim; `activate` is the implementation. The CLI checks they agree.
+- **The manifest declares, the code registers.** The host refuses what is not
+  declared: without `"keybindings": true`, the shortcut below would throw.
+
+The command stands in two places. `commands` is the entry a person runs from a
+menu, a shortcut or the command palette. `objectModel.commands` is the same
+command with its arguments declared (here: none), for scripts, the command line
+and other plugins.
 
 Validate it any time:
 
 ```bash
-npx paged-plugin validate manifest.json
+npx paged-plugin validate src/manifest.json
 ```
 
-## 2 · The bundle
+## 3 · The bundle
+
+Write `src/index.ts`:
 
 ```ts
 import { defineBundle } from "@paged-media/plugin-sdk";
 import type { PluginManifest } from "@paged-media/plugin-sdk/api";
-import manifest from "./manifest.json";
+
+import manifest from "./manifest.json" with { type: "json" };
+
+const REPORT = "com.example.hello.command.report";
 
 export const helloBundle = defineBundle({
   manifest: manifest as PluginManifest,
   activate(host) {
+    const report = async (): Promise<string> => {
+      const ids = host.selection.get();
+      const meta = await host.document.meta();
+      return `${ids.length} selected, ${meta.pageCount} pages`;
+    };
+
+    // For people: the command palette, menus and shortcuts.
     host.contribute.command({
-      id: "com.example.hello.command.report",
+      id: REPORT,
       title: "Report selection",
       category: "Hello",
-      handler: async () => {
-        const ids = host.selection.get();
-        const meta = await host.document.meta();
-        host.log.info(
-          `${ids.length} selected · ${meta.pageCount} pages in "${meta.documentName}"`,
-        );
-      },
+      handler: async () => host.log.info(await report()),
     });
-    host.contribute.keybinding({
-      key: "cmd+shift+h",
-      command: "com.example.hello.command.report",
+    host.contribute.keybinding({ key: "cmd+shift+h", command: REPORT });
+
+    // For scripts, the command line and other plugins.
+    host.contribute.objectModel({
+      kinds: [],
+      commands: [
+        {
+          id: REPORT,
+          title: "Report selection",
+          args: { kind: "struct", fields: {} },
+          handler: report,
+        },
+      ],
     });
-    host.log.info("hello activated");
+
     return { dispose() {} };
   },
 });
 ```
 
-Note what you did **not** write: no unregistration bookkeeping. Every facade
-call is tracked by the host; when the bundle is unloaded, everything it
+Note what you did **not** write: no unregistration bookkeeping. Every
+registration is tracked by the host; when the bundle is unloaded, everything it
 registered disappears. The `dispose()` you return only needs to release things
 you allocated *outside* the host (timers, caches) — returning a no-op is
 legitimate and common.
 
 Note also the import discipline: **types from `@paged-media/plugin-sdk/api`,
-values from the host.** The `./api` entry is type-only; your module graph stays
-free of editor code, which is what keeps bundles unit-testable without a
-browser and portable to the future isolate runtime unchanged.
+values from the SDK and the host.** The `./api` entry is type-only; your module
+graph stays free of editor code, which is what keeps bundles testable without a
+browser.
 
-## 3 · Loading it
+## 4 · Test it
 
-The host application loads a bundle with one call:
-
-```ts
-import { loadBundle } from "@paged-media/plugin-sdk";
-import { helloBundle } from "@example/hello-paged";
-
-const loaded = loadBundle(() => editor, helloBundle);
-// …later:
-loaded.dispose(); // the editor is exactly as it was
-```
-
-`loadBundle` validates the manifest id, negotiates `apiVersion`, constructs the
-host, and calls your `activate`. The returned handle's `dispose` runs your
-teardown *and* the host's structural teardown — and the host's half runs even
-if yours throws.
-
-## 4 · The honesty test
-
-The platform's standing smoke test, worth adopting in your own suite: activate,
-then dispose, then assert the editor's registries are exactly as you found
-them. With the SDK this is a unit test — the host implementation runs against a
-fake editor handle, no browser required:
+The SDK's standing smoke test, worth keeping in your own suite: activate, run the
+command, dispose, then assert that the editor is as you found it.
+`createFakeEditor` stands in for the editor and records what a bundle does. Write
+`test/activate.test.ts`:
 
 ```ts
-const loaded = loadBundle(() => fakeEditor, helloBundle);
-loaded.dispose();
-expect(fakeEditor.registries.commands.list()).toHaveLength(0);
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import {
+  createFakeEditor,
+  loadBundle,
+  mapBacking,
+  silentConsole,
+} from "@paged-media/plugin-sdk";
+
+import { helloBundle } from "../src/index.ts";
+
+test("activates, runs, and leaves nothing behind", async () => {
+  const fake = createFakeEditor();
+  const loaded = loadBundle(() => fake.editor, helloBundle, {
+    console: silentConsole,
+    storage: mapBacking(),
+  });
+  assert.equal(loaded.active, true);
+  assert.deepEqual(fake.ids("commands"), ["com.example.hello.command.report"]);
+  assert.deepEqual(fake.ids("keybindings"), ["cmd+shift+h"]);
+
+  await fake.invokeCommand("com.example.hello.command.report");
+
+  loaded.dispose();
+  assert.deepEqual(fake.ids("commands"), []);
+  assert.deepEqual(fake.ids("keybindings"), []);
+});
 ```
+
+```bash
+npm test
+npm run typecheck
+```
+
+`loadBundle` is what a host calls. It checks the manifest's id, negotiates
+`apiVersion`, constructs the host object and calls your `activate`. The handle's
+`dispose` runs your teardown *and* the host's own — and the host's half runs even
+if yours throws. If `activate` throws, `loadBundle` does not: `active` is false
+and `activationError` holds the reason, which is why the test asserts `active`.
+
+## 5 · Run it on a document
+
+The Node command line loads a bundle by the path of its module and runs its typed
+commands on a `.paged` or `.idml` file:
+
+```bash
+npm install -D @paged-media/paged
+npx paged-node invoke brochure.idml com.example.hello.command.report '{}' \
+  --plugins ./src/index.ts --no-save
+```
+
+```json
+{
+  "command": "com.example.hello.command.report",
+  "applied": true,
+  "result": "0 selected, 1 pages",
+  "saved": null,
+  "wrote": null
+}
+```
+
+`--plugins` takes the module's file, not its directory. A bundle is code that
+runs with your rights, so none loads unless you name it. Without `--no-save` the
+command line writes the document back after the command.
+
+## 6 · In the editor
+
+Not yet. The editor loads its built-in modules only, also when you
+[embed it](/docs/paged/embedding), because nothing isolates a plugin from the
+page it runs in. The shortcut and the command palette entry of this tutorial are
+therefore tested here and seen by nobody. A module that belongs in the editor can
+be [contributed to the repository](https://github.com/paged-media/paged/blob/main/CONTRIBUTING.md),
+where it is written against this same contract.
 
 ## Where to go next
 
 A command is the smallest contribution. The same `activate` door registers
-[tools with gesture handlers](/docs/paged/plugin-sdk/the-gesture-kit) — that is how
-Paged's own pen tool ships — and panels, overlays, and keybindings. Read
+[tools with gesture handlers](/docs/paged/plugin-sdk/the-gesture-kit), panels,
+importers, exporters and object kinds. Read
 [The BundleHost](/docs/paged/plugin-sdk/the-bundle-host) for everything the `host`
-object carries.
+object carries, and [Build a plugin](/docs/paged/plugin-sdk/build-a-plugin) for
+tests on the real engine.

@@ -6,7 +6,7 @@ diataxis: reference
 status: draft
 owner: paged-docs
 describes: [plugin-slide]
-reviewed: "2026-11-21"
+reviewed: "2026-12-30"
 ---
 
 **A deck's slides as objects, and its verbs as commands.**
@@ -82,7 +82,7 @@ to a page, as handouts or as notes pages; the host's own PDF export stays the
 vector one for slides one to a page. Masters, layouts and themes have commands
 too (`layouts`, `renameLayout`, `setPreserve`, `deleteLayout`,
 `insertPlaceholder`, `setPlaceholderStyle`, `themes`, `applyTheme`), and so do
-comments and SmartArt text; `paged commands --owner media.paged.slide` lists
+comments and SmartArt text; `paged-node commands --owner media.paged.slide` lists
 them all with their schemas.
 
 ## Slide properties
@@ -101,10 +101,12 @@ with `create`; `delete` removes one.
 ## Palette commands and menus
 
 In the editor each verb is also a palette command with a menu entry, offered
-only where it applies, acting on the active slide: **File ▸ Open PowerPoint
-deck…**, **File ▸ Export PowerPoint deck…**, **File ▸ Export…** (the Export view
-for PDF, outline and video) and **File ▸ Save as template…**; **Slide Show ▸
-Custom Shows…**; and **New slide**, **Duplicate slide**, **Delete slide**, **Move
+only where it applies, acting on the active slide. On `main` they are in one
+**Presentations** menu: **New slide**, **Duplicate slide**, **Delete slide**, **Move
 slide up**, **Move slide down**, **Add Section**, **Previous slide**, **Next
-slide** and **New comment** under **Plugins ▸ Slide**. An opened deck exports
-under the deck's own name.
+slide**, **New comment**, **Custom Shows…** and the slide show (**From Beginning**,
+F5; **From Current Slide**, Shift+F5). Files are under **File ▸ Open by format ▸
+PowerPoint deck…** and **File ▸ Other formats** (**PowerPoint deck…**, **Export
+presentation…** for PDF, outline and video, **Save as presentation template…**). In
+0.90.0 the same commands are in the **Slide**, **Slide Show** and **File** menus. An
+opened deck exports under the deck's own name.

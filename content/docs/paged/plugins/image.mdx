@@ -6,7 +6,7 @@ diataxis: explanation
 status: draft
 owner: paged-docs
 describes: [image]
-reviewed: "2026-11-16"
+reviewed: "2026-12-30"
 ---
 
 **In short:** `paged.image` is a raster-processing subsystem in Rust/WASM —
@@ -20,8 +20,10 @@ the editor: place → ingest → GPU adjust → in-frame composite.
   with scalar reference twins; the twins of the adjustment chain's nineteen
   kernels ship, so a region filter runs without a GPU.
 - Two engines — a demand-driven streaming pipeline and a persistent tiled buffer.
-- PSD/PSB parsing + mutation + preservation-safe round-trip; hybrid color
-  management.
+- PSD/PSB parsing + mutation + preservation-safe round-trip.
+- Color management with the engine's one color engine, a Rust version of Little
+  CMS: ICC profiles, CMYK pictures, every rendering intent and black point
+  compensation, the same in the editor and in print output.
 - In-editor ingest: placed-asset bytes → decode → GPU adjust → scene-layer
   composite → tiles.
 - Typed commands that name their picture, so they run headless too: crop,
@@ -32,18 +34,19 @@ the editor: place → ingest → GPU adjust → in-frame composite.
   adjustments and smart objects are typed objects (the object model).
 - Image actions other modules run on a picture's bytes, alone or chained —
   `info`, `convert`, `crop`, `resize`, `fit`, `adjust`, `greyscale`, `sharpen`,
-  `remove-background` — through the plugin SDK's actions door (on `main`).
+  `remove-background` — through the plugin SDK's actions door.
   Resize, fit and a straightened crop use a CPU resampler in every realm, so an
   action gives the same pixels in the editor and headless; paged.data's picture
   columns chain them.
-- In development: layered PSD import (groups, masks, smart objects, adjustment
+- Experimental: layered PSD import (groups, masks, smart objects, adjustment
   layers), retouching tools (spot heal, patch, dodge and burn, blur and sharpen
-  brushes, mask painting, red eye), editable adjustment layers, and, on `main`,
+  brushes, mask painting, red eye), editable adjustment layers, and
   a Photoshop-parity round: the brush engine and `.abr` brushes, layer styles,
   type layers, smart objects in full, transform and warp on pixels, 16- and
   32-bit and CMYK, Lab and other color modes, and machine-learning features
   (Select Subject, Remove, generative fill) through models the host provides;
   none ships with the module.
+- Not there: camera RAW files other than DNG, HEIC files, and writing AVIF.
 
 ## How it's built
 
