@@ -1,10 +1,11 @@
 ---
 title: The bundle model
-description: Why a Paged plugin is a manifest plus one activate(host) call — types from the API, values from the host, disposal by construction, and a contract designed to survive the move to process isolation unchanged.
+description: Why a Paged plugin is a manifest plus one activate(host) call — types from the API, values from the host, enforced capabilities, and disposal by construction.
 tier: intermediate
 diataxis: explanation
 status: published
 owner: paged-docs
+reviewed: "2026-12-30"
 ---
 
 **A bundle is a manifest plus one function.** Everything else about the plugin
@@ -20,25 +21,24 @@ parameter of `activate`.
 
 What this prevents: a bundle whose module graph drags in editor internals
 (React, the engine's wasm loader) can never run outside the editor — not in a
-unit test, not in a worker, not in the future isolate. Keeping values out of
-the import graph is what makes a bundle a *portable artifact* rather than a
-patch on the host. It is also why the same bundle source will run behind an
-RPC boundary later: the host object is the thing that gets proxied, not your
-code.
+unit test, not on the command line. Keeping values out of the import graph is
+what makes a bundle a *portable artifact* rather than a patch on the host: the
+same source runs in the editor, over the engine in Node, and against the fake
+editor of a test.
 
 ## Rule 2 — Facades, not object graphs
 
 The host never hands a bundle its raw registries or its raw engine client. It
 hands *facades* that do three jobs:
 
-1. **Enforce the namespace rule.** Every contributed id must start with
-   `<manifest.id>.`. Registering `paged.tool.select` from a third-party bundle
-   throws. This single chokepoint is also where capability enforcement will
-   attach — same door, stricter policy, no new API.
+1. **Enforce the manifest.** Every contributed id must start with
+   `<manifest.id>.`: registering `paged.tool.select` from another bundle throws.
+   The same door checks the [capabilities](/docs/paged/plugin-sdk/the-manifest#capabilities):
+   a use the manifest does not declare is refused by name.
 2. **Track every registration** for automatic teardown (rule 3).
 3. **Define the freeze candidate.** What's reachable through the facades is
-   the API; what isn't, isn't. Exposing the raw client would freeze a hundred
-   methods by accident.
+   the API; what isn't, isn't. Exposing the raw client would freeze every one of
+   its methods by accident.
 
 ## Rule 3 — Disposal is structural, not conventional
 
@@ -57,10 +57,11 @@ returns ids, `viewport.camera()` returns numbers) and changes arrive through
 `document.mutate()` resolves to `{ applied: false, error }` rather than
 throwing, mirroring the engine's own convention.
 
-This is the RPC-readiness rule. The contract has exactly three members that
-could not cross a `structuredClone` boundary today — tool gesture factories,
-panel React components, and the `host.editor` escape hatch — and each has a
-written migration path. Everything else proxies one-to-one.
+The rule leaves room for isolation. What cannot cross a process boundary is
+code: gesture handlers, React components, the callbacks you register, and the
+`host.editor` escape hatch. Isolating bundles needs an answer for each of them,
+and there is none yet. Until then a bundle runs in the page of its host with full
+access to it, and the editor loads its built-in modules only.
 
 ## One history, one write door
 
@@ -72,12 +73,12 @@ undo stack, deliberately: two histories is how collaborative editing dies.
 
 ## The escape hatch, marked
 
-`host.editor` exposes the raw editor handle in v0 — by design, not by
-accident. Gesture handlers receive it from the host's tool spine anyway, and
-pretending otherwise would push bundles to smuggle it. The rule that keeps it
-honest: any use of `host.editor` not reachable through a facade is, by
-definition, an API gap — it gets recorded on the punch list that feeds v1, and
-the member itself does not survive the isolate boundary.
+`host.editor` exposes the raw editor handle — by design, not by accident.
+Gesture handlers receive it anyway, and pretending otherwise would push bundles
+to smuggle it. It is outside the contract: it bypasses the check of rule 2, and it
+goes when bundles are isolated. The rule that keeps it honest: any use of
+`host.editor` not reachable through a facade is, by definition, an API gap, and
+gaps are [worth reporting](https://github.com/paged-media/paged/issues).
 
 ## Lifecycle, end to end
 
@@ -95,3 +96,7 @@ manifest.json ──validate──▶ loadBundle(getEditor, bundle)
                               │  bundle teardown (yours)
                               └─ host teardown (structural, always runs)
 ```
+
+If `activate` throws, `loadBundle` tears down what was registered and returns a
+handle with `active: false`. See
+[When something fails](/docs/paged/plugin-sdk/the-bundle-host#when-something-fails).

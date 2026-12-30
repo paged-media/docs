@@ -58,6 +58,8 @@ jobs:
 
       - name: feature-ref integrity (every feature=/chapter= resolves in the registry)
         run: pnpm check:feature-refs
+      - name: embedding samples fit the editor's public types
+        run: pnpm check:samples
       - name: 'prose freshness guard (describes:/reviewed: pages not stale)'
         run: pnpm check:freshness
 

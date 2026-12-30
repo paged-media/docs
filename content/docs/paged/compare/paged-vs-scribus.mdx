@@ -6,7 +6,7 @@ diataxis: explanation
 status: published
 owner: paged-docs
 describes: [round-tripping, plugin-platform, color-swatches]
-reviewed: "2026-11-18"
+reviewed: "2026-12-30"
 ---
 
 **How does Paged compare to Scribus?**
@@ -41,7 +41,9 @@ differently on *what openness should buy you*:
   package, so files move between Paged and the InDesign ecosystem.
 - **Extensibility.** Scribus has Python scripting and a C++ plug-in interface,
   but no first-class third-party plugin platform. Paged ships a public [plugin SDK](/docs/paged/plugin-sdk)
-  alongside its [`paged.*` scripting](/docs/paged/scripting).
+  alongside its [`paged.*` scripting](/docs/paged/scripting). Its editor loads only
+  the built-in plugins for now; one of your own runs in its tests and on the command
+  line.
 - **Delivery.** Scribus is a desktop application (Linux, the BSDs, macOS and
   Windows; 1.6.6, April 2026, is the current stable release). Paged renders with WebGPU and
   runs in the browser and headless.
@@ -52,8 +54,7 @@ For print-bound work today — CMYK, spot colors, PDF/X, preflight — Scribus i
 mature and excellent, and Paged's print production is still emerging. Paged's
 paint model is growing (gradient meshes, freeform and conic gradients, per-stop
 opacity, gradients along and across a stroke and pattern swatches, drawn on screen
-and written to PDF), but
-those are experimental and on `main`, not yet released. If your
+and written to PDF), but those are experimental. If your
 output is the press and you don't need IDML interchange or a plugin platform,
 Scribus is a strong, proven choice. We credit Scribus's maturity here rather than
 punching down: it has earned it.

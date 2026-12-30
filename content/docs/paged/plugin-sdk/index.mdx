@@ -1,28 +1,51 @@
 ---
 title: Plugin SDK
-description: Paged's plugin platform lets external bundles contribute tools, panels, commands, and document behavior to the editor through a small, versioned contract — the same surface Paged's own first-party plugins are built on.
+description: The contract Paged's built-in modules are written against, and what you can build, test and run with it yourself today — a manifest, one activate(host), typed doors.
 tier: intermediate
 diataxis: explanation
 status: published
 owner: paged-docs
 describes: []
-reviewed: "2026-06-23"
+reviewed: "2026-12-30"
 ---
 
 **Paged is the engine; plugins are the instruments.** The plugin SDK is the
-contract through which a bundle — a unit of manifest plus code — extends the
-Paged editor: new drawing tools, new panels, new commands, and eventually new
-content types, all registered at runtime and removable without a trace.
+contract through which a bundle — a unit of manifest plus code — extends Paged:
+tools, panels, commands, kinds of content, importers and exporters, registered
+at run time and removable without a trace.
 
 **In short:** a plugin is a *bundle* — a serializable **manifest** plus one
 `activate(host)` entry point. The manifest declares the bundle's identity, the
-**capabilities** it needs, and the **contributions** it adds; the host grants
-only what the manifest declares. At runtime the host hands the bundle a single
-object, the `BundleHost`, carrying everything it may touch: contribution
-registration, document reads, the one mutation door, selection, viewport,
-overlays, storage, and diagnostics. Everything a bundle registers is disposable,
-and the host tracks all of it — deactivating a plugin restores the editor
-exactly as it was.
+**capabilities** it needs, and the **contributions** it adds; the host refuses
+what the manifest does not declare. At run time the host hands the bundle a
+single object, the `BundleHost`, with everything it may touch. Everything a
+bundle registers is disposable, and the host tracks all of it — deactivating a
+plugin leaves the host as it was.
+
+<Callout type="warn">
+**The editor does not load your plugin yet.** The Paged editor, on its own or
+[embedded in your page](/docs/paged/embedding), loads its built-in modules and
+nothing else. A plugin runs with full access to the page it is loaded into, and
+nothing isolates it from that page. Loading plugins from elsewhere is left to a
+later version.
+</Callout>
+
+## What you can do with it today
+
+- **Build and test a bundle.** Scaffold it, check its manifest, and run its code
+  against the SDK's fake editor. No browser is needed. See
+  [Your first plugin](/docs/paged/plugin-sdk/your-first-plugin).
+- **Run it on the real engine.** The SDK's headless host activates a bundle over
+  Paged's engine in Node, so a test can check what a command did to a document.
+  See [Build a plugin](/docs/paged/plugin-sdk/build-a-plugin).
+- **Use it on the command line.** `paged-node`, the Node command line in
+  `@paged-media/paged`, loads the bundles you name. Their typed commands, object
+  kinds, importers and exporters work on files there. Their tools, panels and
+  menu entries have no screen to show on.
+- **Contribute a module.** What the editor loads is built in the
+  [repository](https://github.com/paged-media/paged). A module that belongs in
+  the editor is a pull request there; see
+  [CONTRIBUTING.md](https://github.com/paged-media/paged/blob/main/CONTRIBUTING.md).
 
 ## The package
 
@@ -30,89 +53,102 @@ Everything ships in one npm package, `@paged-media/plugin-sdk`:
 
 | Entry | Role |
 |---|---|
-| `@paged-media/plugin-sdk/api` | the contract: manifest types and schema, the bundle lifecycle, the full `BundleHost` surface, and curated re-exports of the contribution and wire types. **Type-only** — nothing in it exists at runtime. |
-| `@paged-media/plugin-sdk` | the runtime: `defineBundle`, `loadBundle`, the in-process host implementation, the [gesture kit](/docs/paged/plugin-sdk/the-gesture-kit), the fake editor for tests, version negotiation. |
+| `@paged-media/plugin-sdk/api` | the contract: manifest types and schema, the bundle lifecycle, the full `BundleHost` surface, and curated re-exports of the contribution and wire types. **Type-only** — nothing in it exists at run time. |
+| `@paged-media/plugin-sdk` | the runtime: `defineBundle`, `loadBundle`, the in-process host implementation, the [gesture kit](/docs/paged/plugin-sdk/the-gesture-kit), the fake editor and the headless host for tests, version negotiation. |
 | the `paged-plugin` bin | tooling: `paged-plugin init <dir>` scaffolds a plugin; `paged-plugin validate <manifest.json>` checks a manifest against the schema and the namespace rule. |
 
 ```bash
 npx -p @paged-media/plugin-sdk paged-plugin init my-plugin   # scaffold
-npm install -D @paged-media/plugin-sdk                       # in an existing plugin
+npm install -D @paged-media/plugin-sdk @types/react          # in an existing plugin
 npx paged-plugin validate src/manifest.json                  # check the manifest
 ```
 
 A bundle lists `@paged-media/plugin-sdk` as a **peer** dependency (and as a dev
-dependency for its own tests and types): the editor provides the one copy at
-run time.
+dependency for its own tests and types): the host provides the one copy at run
+time. A TypeScript project needs `@types/react` as well, because the contract
+names React's types for the components a panel contributes.
 
-> **Status: incubating.** The contract is at **API v0.2**. It is being proven by
-> Paged's own built-in modules (paged.draw and paged.web ship through it today)
-> before the v1 freeze. Expect breaking changes between 0.x minors of the API —
-> caret ranges deliberately lock the minor during 0.x. This reference tracks the
-> implemented contract, not an aspiration.
+> **Status: generation 0.2.** The editor loads all of its built-in modules
+> through this contract. It is not frozen: a change that breaks plugins raises
+> the generation, and `^0.2` in a manifest locks it. These pages describe release
+> 0.90.0 of the package; what is newer says so.
 
-## Dogfooding first
+## The built-in modules use it
 
-The platform's design discipline: **every first-party plugin uses only this
-public surface.** paged.draw's pen and anchor tools register through the same
-`activate(host)` door a third-party bundle will use — no private backdoors. The
-places where the surface fell short of what a real plugin needed are recorded
-in a public punch list, and *that list* decides what enters API v1. Nothing is
-added speculatively. The five first-party content plugins
-([draw, web, image, sheets, data](/docs/paged/plugins)) are all built on this
-same contract.
+[Draw, image, sheet, data, doc, slide, web and publish](/docs/paged/plugins) are
+bundles with a manifest and an `activate(host)`, behind the same namespace rule
+and the same capability check as yours. They are the worked examples, and they
+decide what enters the contract: nothing is added speculatively.
 
-## What a plugin can do today
+They are not a perfect proof. Where the contract still lacks a door, some of them
+reach for `host.editor`, the raw handle of the editor they run in. That handle is
+[not part of the contract](/docs/paged/plugin-sdk/the-bundle-host#hosteditor--not-part-of-the-contract).
+If your plugin needs it, you have found a gap; please
+[report it](https://github.com/paged-media/paged/issues).
 
-- **Contribute tools** to the tool rail — with gesture handlers, cursors,
-  flyout grouping, activation commands, and keyboard shortcuts.
-- **Contribute panels** (React components composed from the host's UI kit, so
-  they are visually indistinguishable from native panels), commands,
-  keybindings, and canvas overlays.
+## What a bundle can contribute
+
+- **Tools**, with gesture handlers, cursors, flyout grouping and keyboard
+  shortcuts.
+- **Panels**, as React components or as declared rows the host draws, and
+  commands, menu entries, keybindings and canvas overlays.
+- **Edit contexts and object types**: a double-click enters content the plugin
+  owns, with its own tools, panels and live surface over the frame.
+- **Importers and exporters**, for file formats.
+- **An object model**: object kinds with typed properties, and typed commands,
+  which scripts, the command line and other plugins reach by address.
+
+And through the host it can:
+
 - **Read the document broadly** — collections (swatches, layers, styles, …),
   metadata, path geometry, hit-testing, the scene tree.
-- **Write through one door** — every change is a `Mutation` on the editor's
-  single undoable Operation channel. Plugin edits and native edits share one
-  history; `Cmd+Z` does not care who authored a change.
-- **Persist settings** in namespaced storage, **report diagnostics**, and
-  **detect host capabilities** at runtime.
+- **Write through one door** — every change is a `Mutation` on the engine's
+  single undoable channel. Plugin edits and native edits share one history, and
+  a rebuild can [join the undo step](/docs/paged/plugin-sdk/the-bundle-host#a-follow-up-write-in-the-same-undo-step)
+  of the edit that caused it.
+- **Run typed commands** of the engine and of other loaded plugins, like a script
+  does. See [Module commands](/docs/paged/commands).
+- **Keep data**: settings in namespaced storage, and bytes in the document
+  itself, where they travel with the file.
+- **Report problems**, and **ask what this host can do** at run time.
 
-## In the next release
+## From the release after 0.90.0
 
-On `main` (in-tree `0.74.3-canary.N`), for the next release of
-`@paged-media/plugin-sdk`:
+On `main`, not yet on npm:
 
-- **`host.document.mutate(m, { amend })`** and
-  **`DocumentChangeEvent.appliedSeq`** — a write a change provokes joins that
-  change's undo step; flag `document.mutate.amend@1`
-  ([A follow-up write in the same undo step](/docs/paged/plugin-sdk/the-bundle-host#a-follow-up-write-in-the-same-undo-step)).
-- **The headless host's native-document door** — `createHeadlessHost` backs
-  `host.nativeDocument` with the engine, so `document.readNative@1` and
-  `document.openNative@1` are true headless and an importer opens its file as a
-  document of its own ([`host.nativeDocument`](/docs/paged/plugin-sdk/the-bundle-host#hostnativedocument)).
-- **Typed commands of the built-in modules** that a bundle reaches through
-  `host.objects.invoke` like a script does: [Module commands](/docs/paged/commands).
+- **Failures are heard.** A bundle whose `activate()` throws is named in the
+  console. A contribution a host has no place for logs one warning. See
+  [When something fails](/docs/paged/plugin-sdk/the-bundle-host#when-something-fails).
+- **`contribute.menu@1`** says whether the host shows menus, and the headless host
+  records menu entries.
+- **`contribute.control` and `contribute.controlGroup`** add single fields and
+  buttons to the editor's control bar.
+- **Several open documents.** `host.document.activeId()` names the document on
+  screen, and `host.forDocument(id)` keeps a piece of work on the one it began in.
+- **`paged-plugin validate` refuses an `apiVersion` the host cannot read.** In
+  0.90.0 it passes, and the host refuses it at load.
 
 ## The manifest
 
 Every bundle ships a `manifest.json`. Its fields, the **capability** vocabulary,
 and the **contribution** kinds are a *single source of truth* — a JSON Schema
-(per ADR-019) that the SDK, the CLI validator, and these pages all read. The
-table below is generated from that schema, so it never drifts from the contract:
+that the SDK, the CLI validator, and these pages all read. The table below is
+generated from that schema:
 
 <PluginCapabilities section="manifest" />
 
-## What is deliberately not there yet
+## What is not there
 
-Edit contexts (double-click into plugin-owned content), plugin-defined object
-types, retained scene layers, and process isolation are *declared* in the
-contract but reserved — calling them throws a visible
-`PluginApiNotImplemented`, never a silent no-op. The platform ships honest
-seams, in its UI and in its API.
+- **Loading your own plugin in the editor**, as said above.
+- **Isolation.** A bundle runs in the page of its host. The capability check keeps
+  a manifest truthful; it is not a security boundary.
+- **A write limited to what the plugin owns.** `document.write: "scoped"` is
+  accepted and recorded, and allows the same writes as `"broad"`.
 
 ## Where to go next
 
 - **[Your first plugin](/docs/paged/plugin-sdk/your-first-plugin)** — scaffold a
-  bundle and ship it.
+  bundle, test it, and run it on a document.
 - **[The bundle model](/docs/paged/plugin-sdk/the-bundle-model)** — the
   architecture of manifest + `activate(host)`.
 - **[The BundleHost](/docs/paged/plugin-sdk/the-bundle-host)** — the full
@@ -120,6 +156,6 @@ seams, in its UI and in its API.
 - **[Capabilities](/docs/paged/plugin-sdk/capabilities)** — the closed set a
   manifest may request, and what each grants.
 - **[Contributions](/docs/paged/plugin-sdk/contributions)** — the surfaces a
-  plugin can add to the editor.
-- **[Build a plugin](/docs/paged/plugin-sdk/build-a-plugin)** — start from the
-  template and ship.
+  plugin can add.
+- **[Build a plugin](/docs/paged/plugin-sdk/build-a-plugin)** — the working loop:
+  validate, test, run on the engine.

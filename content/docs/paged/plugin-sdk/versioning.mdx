@@ -1,41 +1,64 @@
 ---
 title: Versioning & compatibility
-description: How the plugin API is versioned — apiVersion ranges and the 0.x caret rule, runtime capability detection with host.supports, the freeze policy for v1, and what plugin authors should pin.
+description: How the plugin API is versioned — apiVersion ranges and the 0.x caret rule, detecting features with host.supports, what is stable, and what to pin.
 tier: intermediate
 diataxis: reference
 status: published
 owner: paged-docs
+reviewed: "2026-12-30"
 ---
 
 **Two questions, two mechanisms.** *"May this bundle load?"* is answered once,
 at load time, by the manifest's `apiVersion` range. *"Can I use this feature?"*
-is answered at runtime by `host.supports()`. They fail differently on purpose:
-the range fails loudly at install, `supports()` degrades gracefully in code.
+is answered at run time by `host.supports()`. They fail differently on purpose:
+the range fails loudly at load, `supports()` degrades gracefully in code.
+
+## Two numbers
+
+| Number | Where | What it says |
+|---|---|---|
+| the package version | `@paged-media/plugin-sdk` on npm, e.g. `0.90.0` | which release this is |
+| the API version | `API_VERSION`, exported by the SDK, e.g. `0.2.577` in release 0.90.0 | which contract the host implements |
+
+Only the API version decides whether a bundle loads. It reads
+`0.<generation>.<revision>`:
+
+- The **revision** rises with every change to the contract. A higher revision
+  takes nothing away.
+- The **generation** rises when a change breaks plugins written against it: a
+  member removed or renamed, a signature narrowed, a meaning changed.
 
 ## `apiVersion` ranges
 
-The manifest declares a range against the contract's API version (the `API_VERSION` of `@paged-media/plugin-sdk`); the host
-refuses to load a bundle whose range it cannot satisfy. Three forms:
+The manifest declares a range against the API version; the host refuses to load a
+bundle whose range it cannot satisfy. Three forms:
 
 | Form | Example | Satisfied when |
 |---|---|---|
+| caret | `^0.2` | the host is of generation 0.2 |
+| | `^0.2.577` | the host is of generation 0.2, at revision 577 or later |
+| exact | `0.2.577` | the host is exactly that version. `0.2` means `0.2.0`, which no host is. |
 | wildcard | `*` | always |
-| exact | `0.2.0` (or `0.2`) | exactly that version |
-| caret | `^0.2` / `^1.2.3` | see below |
 
-**The 0.x caret rule** (npm semantics, kept deliberately): during incubation,
-minors are breaking — `^0.2` accepts `0.2.x` only, never `0.3.0`. After v1,
+There is no other form. `~0.2`, `>=0.2 <0.4` and `0.2.x` are refused at load, and
+from the release after 0.90.0 by `paged-plugin validate` as well.
+
+**The 0.x caret rule** (npm semantics, kept deliberately): during 0.x a caret
+locks the generation — `^0.2` accepts `0.2.x` only, never `0.3.0`. From 1.0 on,
 `^1.2.3` accepts any `1.x ≥ 1.2.3`. This is why a bundle built today declares
 `"apiVersion": "^0.2"` and *expects* to be refused by a future 0.3 host until
-it is updated — a loud refusal at load beats a subtle breakage at runtime.
+it is updated — a loud refusal at load beats a subtle breakage at run time. The
+message says which side is behind.
 
 The SDK exports the implemented version and the checker, so your own tooling
 can negotiate the same way the host does:
 
 ```ts
 import { API_VERSION, satisfiesApiVersion } from "@paged-media/plugin-sdk";
+
+console.log(API_VERSION);
 satisfiesApiVersion("^0.2");          // against the SDK's own version
-satisfiesApiVersion("^0.2", "0.3.0"); // against an explicit version
+satisfiesApiVersion("^0.2", "0.3.0"); // against an explicit version: false
 ```
 
 ## Capability detection
@@ -43,49 +66,63 @@ satisfiesApiVersion("^0.2", "0.3.0"); // against an explicit version
 Prefer feature detection over version comparison for anything optional:
 
 ```ts
-if (host.supports("document.hitTest@1")) {
-  // precise pick path
-} else {
-  // selection-based fallback
+import type { BundleHost, ElementId, PageId } from "@paged-media/plugin-sdk/api";
+
+async function under(
+  host: BundleHost,
+  pageId: PageId,
+  at: [number, number],
+): Promise<ElementId | null> {
+  if (host.supports("document.hitTest@1")) {
+    const hit = await host.document.hitTest(pageId, at);
+    return hit?.element ?? null;
+  }
+  return host.selection.get()[0] ?? null; // the selection stands in
 }
 ```
 
 Feature strings have the form `"area.member@major"` — the major bumps only
-when that member changes incompatibly, independent of package versions. The
-implemented set is exported as `HOST_FEATURES` from `@paged-media/plugin-sdk`;
-`supports()` answers from that same set, so documentation and behavior cannot
-drift apart.
+when that member changes incompatibly, independent of package versions. What
+every host of the SDK has is exported as `HOST_FEATURES` from
+`@paged-media/plugin-sdk`. The rest depends on what the host application wired up,
+so ask `supports()`: a host with no menus answers false to `contribute.menu@1`
+(from the release after 0.90.0), one with no clipboard to `clipboard@1`.
 
-## What is frozen when
+## What is stable
 
-| Surface | 0.x status | v1 commitment |
+| Surface | In 0.x | In v1 of the API |
 |---|---|---|
-| Bundle lifecycle (`PagedBundle`, `activate`, disposal semantics) | stable in practice | frozen |
-| `host.contribute` (tool/panel/command/keybinding/overlay) | stable in practice | frozen |
-| `host.document` / `selection` / `viewport` / `overlay` / `storage` / `diagnostics` | stable in practice | frozen |
-| Reserved members (`editContext`, `objectType`, scene layers) | throw `PluginApiNotImplemented` | land before or at v1, shaped by the first-party plugins that need them |
-| `host.editor` escape hatch | available, discouraged | removed at the isolate boundary; deprecated from birth |
+| Bundle lifecycle (`PagedBundle`, `activate`, disposal) | stable in practice | frozen |
+| `host.contribute` (tool, panel, command, keybinding, overlay) | stable in practice | frozen |
+| `host.document`, `selection`, `viewport`, `overlay`, `storage`, `diagnostics` | stable in practice | frozen |
+| The other contributions and doors | may still change; probe with `supports()` | decided door by door |
+| `host.editor` | deprecated, outside the contract | removed when bundles are isolated |
 
-**The freeze criteria for v1** are concrete, not calendar-driven: the
-first-party plugins run fully through the public surface, the second
-first-party plugin (a foreign-content-model plugin, far more demanding than a
-tool) ships its first phase against it, and the punch list of recorded API
-gaps has drained. Nothing enters the v1 surface that a real plugin did not
-prove necessary — speculative API is how a decade of compatibility debt
-starts.
+No member is reserved any more: every one the contract names is implemented, and
+a host that cannot back one says so through `supports()`.
+
+**What v1 waits for is use, not a date.** The built-in modules have to run through
+the public surface without `host.editor`, and several do not yet. Nothing enters
+the v1 surface that a real plugin did not prove necessary — speculative API is how
+a decade of compatibility debt starts.
+
+A frozen contract is not the same as an open door. The editor loads its built-in
+modules only; see [what you can do today](/docs/paged/plugin-sdk#what-you-can-do-with-it-today).
 
 ## Deprecation policy
 
-A member leaves the surface only at a major version, with at least one
-intermediate release carrying a `@deprecated` marker and a migration note.
-The one pre-declared removal is `host.editor`, which by design cannot cross
-the process-isolation boundary; everything a bundle legitimately needs from
-it is owed a facade first.
+A member leaves the surface only with a new generation, with at least one
+release in between that carries a `@deprecated` marker and a migration note.
+The one removal already announced is `host.editor`, which by design cannot cross
+an isolation boundary; everything a bundle legitimately needs from it is owed a
+door first.
 
 ## What plugin authors should pin
 
-- **`apiVersion`** in the manifest — caret on the minor during 0.x (`^0.2`).
+- **`apiVersion`** in the manifest — `^0.2`. Name a revision (`^0.2.577`) when the
+  bundle cannot run without something that revision added: an older host then
+  refuses it at load and says that the host is behind.
 - **Your own `version`** — ordinary semver for your users.
 - Nothing else: engine versions, protocol versions, and editor releases are
   the host's concern. If your plugin works only against a specific editor
-  build, that is an API gap worth reporting, not a constraint worth encoding.
+  build, that is a gap worth reporting, not a constraint worth encoding.

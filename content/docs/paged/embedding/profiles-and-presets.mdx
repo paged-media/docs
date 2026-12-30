@@ -5,7 +5,7 @@ tier: intermediate
 diataxis: reference
 status: draft
 owner: paged-docs
-reviewed: "2026-10-22"
+reviewed: "2026-12-30"
 ---
 
 **A profile describes an editor without code.**
@@ -14,9 +14,9 @@ reviewed: "2026-10-22"
 title, the plugin bundles to activate, the host panels, the workflow modes, the
 chrome regions and their ordered contents, the canvas furniture, the size of a
 new document, the storage scope, feature switches and the session role.
-`resolveProfile` expands the `extends` chain; nothing in it throws — an unknown
-preset, a cycle or a malformed field becomes a *problem* in the result, and the
-editor still starts.
+An unknown preset or role, or a profile that extends nothing, is
+[refused](/docs/paged/embedding/create-editor#options-are-checked) before anything
+mounts; any other name the editor does not know is told and left out.
 
 ## Presets
 
@@ -24,8 +24,11 @@ editor still starts.
 |---|---|---|
 | `full` | `editor` | The whole editor: every bundle, panel, tool, menu and mode. The base every chain starts from. |
 | `solo:<name>` | `editor` | One module's application: `solo:draw`, `solo:image`, `solo:sheet`, `solo:doc`, `solo:web`, `solo:data`. One bundle, its own tools and menus, one mode, no mode bar. |
-| `template-fill` | `filler` | Fill in a template: Undo, Redo and Save in the header; select, type, hand and zoom on the tool rail; the canvas without rulers or title bar; the [template form](/docs/paged/templates/filling) as the inspector. No menu bar, context toolbar, panel rail, mode bar, command palette or canvas context menu. |
+| `template-fill` | `filler` | Fill in a template: Undo, Redo and Save in the header; select, type, hand and zoom on the tool rail; the canvas and its pages; the [template form](/docs/paged/templates/filling) beside it. No menus, control bar, panels, command search, context menu, inventory of design tools or settings. On a phone the canvas has the screen, and the field tapped on it opens in a sheet. |
+| `form` | `filler` | The same with the form first and the canvas as a preview, folded away on a phone. |
 | `viewer` | `viewer` | The canvas and its page thumbnails, a hand and zoom rail, nothing else. |
+| `template-constrained` | `filler` | A filler's whole workspace: menus, panels and search, with the publishing and picture modules only. Tools the role cannot use are not offered. |
+| `embed-anonymous` | `editor` | The whole editor without the picture editor and without the assistant, for people you do not know. |
 
 <EditorFigures
   ids={['profile-full', 'profile-solo-draw', 'profile-template-fill', 'profile-viewer']}
@@ -41,25 +44,28 @@ The editor reads its profile from the query string:
 - `?solo=<name>` — the older spelling, kept as an alias: `?solo=paged.draw` means
   `solo:draw`.
 
-No parameter means `full`. An unknown name also means `full`, with a problem
-logged to the console.
+No parameter means `full`. An unknown name in the address also means `full`, with a
+notice in the editor; an unknown name in a host's config is refused.
 
 ## The profile
 
 ```ts
+import type { ProfileMode, RegionEdit, RegionId, RegionItem } from '@paged-media/editor';
+
 interface EditorProfile {
   extends?: string;                       // a preset id
-  title?: string;                         // mode title and title-bar badge
+  title?: string;                         // the mode's title
   bundles?: 'all' | string[];             // plugin bundles, by manifest id
   panels?: 'all' | string[];              // host panels (plugin panels come with their bundle)
   modes?: 'all' | ProfileMode[];          // workflow modes; ids are open strings
   regions?: Partial<Record<RegionId, { items: 'all' | RegionItem[] } | null>>;
   adjust?: RegionEdit[];                  // edits applied after the chain is merged
-  canvas?: { titleBar?: boolean; rulers?: boolean; thumbnails?: boolean };
+  canvas?: { rulers?: boolean; thumbnails?: boolean; preview?: boolean };
   documentSizePt?: [number, number];      // the document created at start when none is open
   storageScope?: string;                  // separates this profile's stored layout and mode
   features?: Record<string, boolean>;     // feature switches, by id or glob
   role?: 'author' | 'editor' | 'filler' | 'viewer';
+  compact?: 'form-first' | 'field-sheet' | null; // the layout below 720 px
 }
 ```
 
@@ -69,9 +75,7 @@ replaces the parent's, a region absent in a layer inherits, and a region set to
 switches merge, a later key overriding an earlier one.
 
 **Mode ids are open.** A preset declares its own mode (`fill`, `view`) instead
-of borrowing one of the editor's six. An editor with one mode shows no mode
-badge, and a stored mode id this editor does not have falls back to its first
-mode.
+of borrowing one of the editor's. An editor with one mode shows no mode switcher.
 
 ## Regions
 
@@ -79,20 +83,21 @@ mode.
 |---|---|
 | `header` | The top row. A list here replaces its right-hand cluster with command buttons. |
 | `menubar` | The menu bar inside the header (removing it keeps the header). |
-| `context-toolbar` | The toolbar that follows the selection. |
+| `context-toolbar` | The control bar, which follows the selection. |
 | `tool-rail` | The tool rail. |
-| `left`, `right` | The cockpit's columns: `left` holds one panel, `right` panel tabs or the inspector. |
+| `left`, `right` | The docks and their panels. |
+| `document-row` | The row above the canvas: the document's name and tabs, the save state, Undo and Redo, Proof. |
 | `canvas` | The document viewport. |
-| `panel-rail` | The panel launchers. |
-| `mode-bar` | The workflow-mode switcher and the zoom control it holds. |
-| `palette` | The command palette. |
-| `context-menu` | The canvas context menu. |
-| `actions-bar` | A bar under the header for a host's actions; absent unless a profile gives it items. |
-| `form` | Reserved for a template form column; absent by default. |
+| `shelf` | The bottom row: page navigation, zoom, preflight, All panels. |
+| `palette` | The command search. |
+| `actions-bar` | A bar for a host's actions; absent unless a profile gives it items. |
+| `form` | The template form's column. |
 
-A removed region is not rendered and reserves no space. The canvas furniture —
-title bar, rulers, thumbnail rail — is switched with `canvas`. Tab and
-Shift+Tab still hide the rails and panels a profile keeps.
+A removed region is not rendered and reserves no space. The canvas always stays;
+its rulers and page strip are switched with `canvas`, its context menu with the
+feature `chrome:context-menu`. The page strip shows for documents of two pages and
+more. `panel-rail` and `mode-bar` are older names, read until 0.95: `mode-bar: null`
+hides the shelf.
 
 ### Region items
 
@@ -101,18 +106,20 @@ registry order) or an **allow-list in order**:
 
 - a string is an id from the registry the region draws on — a command id in the
   header and actions bar (rendered as a button that greys while it does not
-  apply), a tool id on the tool rail, a panel id on the panel rail, a top-level
-  menu label in the menu bar;
+  apply), a tool id on the tool rail, a panel id in the docks and the form column, a
+  top-level menu label in the menu bar;
 - `{ kind: "separator" }`, `{ kind: "spacer" }` and
   `{ kind: "group", id, items }` are layout;
-- `{ kind: "host", id }` is a slot for a component the embedding host supplies;
+- `{ kind: "host", id }` is a slot in the header or the actions bar for a component
+  the embedding host supplies;
 - **`"@bundles"`** keeps, at that position, whatever the activated bundles
   contribute to the region. It is the one entry that is not a pure allow-list,
   and it is how a solo preset keeps its bundle's tools and menus without naming
   them.
 
-An id the editor does not know renders nothing and is reported once as a
-problem.
+A panel a region names must also be among the profile's `panels`, or come with one
+of its bundles. An id the editor does not know renders nothing and is told once,
+with the closest one it does.
 
 ### Region edits
 
@@ -120,9 +127,13 @@ problem.
 region and an operation:
 
 ```ts
-{ region: 'header', op: 'remove', match: 'paged.file.savePaged' }
-{ region: 'header', op: 'insert', items: ['paged.host.submit'], after: 'last' }
-{ region: 'tool-rail', op: 'set', items: ['paged.tool.select', 'paged.tool.hand'] }
+import type { RegionEdit } from '@paged-media/editor';
+
+const adjust: RegionEdit[] = [
+  { region: 'header', op: 'remove', match: 'paged.file.savePaged' },
+  { region: 'header', op: 'insert', items: ['paged.host.submit'], after: 'last' },
+  { region: 'tool-rail', op: 'set', items: ['paged.tool.select', 'paged.tool.hand'] },
+];
 ```
 
 A matcher is an exact id, a glob (`paged.object.*`), `first`, `last` or an index.
@@ -144,7 +155,8 @@ const profile = {
 ```
 
 `paged.host.submit` exists when the host supplies a `submit`
-[host action](/docs/paged/embedding/create-editor#host-actions).
+[host action](/docs/paged/embedding/create-editor#host-actions). It is the bar's
+filled button, and it waits until every required field is filled.
 
 ## Checked in CI
 

@@ -1,70 +1,118 @@
 ---
 title: The manifest
-description: Field-by-field reference for a Paged plugin's manifest.json — identity, apiVersion negotiation, the capability declaration, and the contributes block, including what is enforced today versus declared for the future.
+description: Field-by-field reference for a Paged plugin's manifest.json — identity, the apiVersion range, the capabilities the host enforces, and the contributes block.
 tier: intermediate
 diataxis: reference
 status: published
 owner: paged-docs
+reviewed: "2026-12-30"
 ---
 
 **The manifest is the plugin's reviewable claim.** It is plain JSON, validated
-against a published schema by `paged-plugin validate`, and checked again at
-load time. Code registers; the manifest declares — and the two must agree.
+against a published schema by `paged-plugin validate`. The code registers; the
+manifest declares — and the host refuses what is not declared.
 
 ## Top level
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `id` | string | yes | Reverse-DNS identity, e.g. `media.paged.draw`. Must match `^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*)+$`. Doubles as the **namespace prefix** for every contributed id and the key for the plugin's storage partition. |
+| `id` | string | yes | Reverse-DNS identity, e.g. `com.example.hello`. Must match `^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*)+$`. Doubles as the **namespace prefix** for contributed ids and the key for the plugin's storage partition. |
 | `name` | string | yes | Human-readable name. |
 | `version` | string | yes | The bundle's own semver. |
-| `apiVersion` | string | yes | Range against the contract's API version (`API_VERSION` in `@paged-media/plugin-sdk`) — `*`, exact (`0.2.0`), or caret (`^0.2`). See [Versioning](/docs/paged/plugin-sdk/versioning) for the 0.x caret rule. The host refuses unsatisfied ranges at load. |
+| `apiVersion` | string | yes | Range against the contract's API version (`API_VERSION` in `@paged-media/plugin-sdk`). See [below](#apiversion). |
 | `publisher` | string | no | Publisher identity. |
 | `capabilities` | object | no | What the plugin asks to do (below). |
 | `contributes` | object | no | What the plugin registers (below). |
 
+### `apiVersion`
+
+Three forms, each with two or three numbers:
+
+| Form | Example | Accepts |
+|---|---|---|
+| caret | `^0.2` | any 0.2.x |
+| caret with a revision | `^0.2.577` | 0.2.577 or a later 0.2.x |
+| exact | `0.2.577` | that version only |
+| wildcard | `*` | every version |
+
+Nothing else is a range here: `~0.2`, `>=0.2` and `0.2.x` are refused at load.
+From the release after 0.90.0 `paged-plugin validate` refuses them too, with the
+same message; in 0.90.0 it accepts any text. Write `^0.2` unless you need a
+revision; [Versioning](/docs/paged/plugin-sdk/versioning) says when.
+
 ## `capabilities`
 
-> **Enforcement status:** in API v0 capabilities are **declarative** — they
-> are recorded, validated for shape, and surfaced for review, but not yet
-> enforced at runtime. Enforcement attaches at the existing chokepoints (the
-> namespace check on `contribute.*`, the single `mutate` door) as the platform
-> hardens toward third-party distribution. Declare honestly now; the contract
-> will not change shape when the gate switches on.
+**Capabilities are enforced.** A bundle that uses a door it did not declare is
+refused at the call. The error is a `PluginCapabilityError`, and it names the door
+and the missing entry. `mutate` and `setMetadata` do not throw: they answer
+`{ applied: false, error }` with the reason.
 
-| Field | Values | Meaning |
+The check keeps a manifest truthful. It is not a security boundary: a bundle runs
+in the page of its host, where nothing isolates it. That is why the editor loads
+its built-in modules only.
+
+| Field | Values | Opens |
 |---|---|---|
-| `document.read` | `"broad"` \| `"scoped"` | Read access. `broad` is the intended default — snapping against siblings and converting text to outlines need to *see* the document. |
-| `document.write` | `"broad"` \| `"scoped"` | Write access. `scoped` is the intended default: mutate only what you own (the entered edit context's subtree, once contexts land). |
-| `rendering` | `"overlay"` \| `"hitTest"` \| `"sceneLayer"` | Render-pipeline surfaces used. `overlay` = the shared tool-preview signal; `hitTest` = host geometric queries; `sceneLayer` is reserved for retained plugin scene content. |
-| `editContext` | string[] | Content types the plugin claims for double-click entry (reserved — see below). |
-| `network` | boolean | Whether the plugin fetches external resources. Defaults to false; paste-a-URL workflows must declare it. |
-| `clipboard` | `"none"` \| `"vector"` \| `"full"` | Clipboard access tier. |
+| `document.read` | `"broad"` \| `"scoped"` | The document reads of `host.document`, and its change events. Both values allow the same reads. |
+| `document.write` | `"broad"` \| `"scoped"` | `mutate`, `undo`, `redo`, `setMetadata`, and `host.selection.set`. Both values allow the same writes: `scoped` states an intent, and nothing narrows it today. |
+| `document.readNative`, `document.openNative` | boolean | The reads and `open` of [`host.nativeDocument`](/docs/paged/plugin-sdk/the-bundle-host#hostnativedocument). |
+| `rendering` | array of `"overlay"`, `"hitTest"`, `"sceneLayer"`, `"resourceProvider"` | `overlay`: tool previews and `contribute.overlay`. `hitTest`: `document.hitTest`. `sceneLayer`: drawing inside a frame with `contribute.sceneLayer`. `resourceProvider`: serving a placed picture's tiles. |
+| `keybindings` | boolean | `contribute.keybinding`. A tool's own `shortcut` does not need it. |
+| `assets` | array of `"fonts"`, `"images"` | The bytes of a document font, of a placed picture. |
+| `storage` | `{ blob, quotaBytes }` | `host.blob`, the binary store. `host.storage` needs no entry. |
+| `clipboard` | `"none"` \| `"vector"` \| `"full"` | `host.clipboard`: text and SVG with `vector`, table cells too with `full`. |
+| `network` | boolean, or `{ origins, purpose }` | Asking the person for consent to reach an origin. The host does not fetch for the plugin. |
+| `dataProviders` | `{ publish, consume }` | Offering or reading datasets by category. |
+| `data` | `{ serve, read, write, bind }` | The document's tables, records and bindings. |
+| `actions` | `{ register, run }` | Named steps other bundles can run. |
+| `ml` | array of names | The local model functions the bundle calls. |
+| `documents` | `{ export, open }` | Serializing the open document, replacing it. |
+| `publication` | `{ signOff }` | Asking the person to sign the document off. From the release after 0.90.0. |
+| `secrets` | `{ sources }` | Storing a credential by reference. The plugin never reads one back. |
+| `workers` | `{ max, sharedMemory, maxSharedBytes }` | Worker threads the host starts for the bundle. |
+| `wasm` | array of artifacts | The WebAssembly files the bundle ships. |
+| `gpu` | `{ realm: "bundle" }` | Nothing: it declares that the bundle uses WebGPU itself. |
+| `editContext` | string[] | Nothing: no host reads it. Edit contexts are declared under `contributes.editContexts`. |
+
+[Capabilities](/docs/paged/plugin-sdk/capabilities) is generated from the schema
+and has every field's full description.
 
 ## `contributes`
 
-| Field | Shape | Status |
+| Field | Shape | Registered with |
 |---|---|---|
-| `tools` | string[] of tool ids | **Live.** Registered via `host.contribute.tool` / the SDK's `contributeTool`. |
-| `panels` | string[] of panel ids, or paths to `*.panel.json` | **Live** for expert-leaf React panels (ids); `*.panel.json` declarative panels are design prototypes pending the host's schema renderer. |
-| `commands` | string[] of command ids | **Live.** |
-| `editContexts` | `{ type, entry: "doubleClick" \| "command" }[]` | **Reserved.** Declared so manifests are forward-complete; the shell's edit-context registry is platform roadmap. |
-| `objectTypes` | `{ type, bakedFallback: "group" \| "rectangle" \| "raster" }[]` | **Reserved.** Plugin-defined content types under the metadata-plus-baked-fallback fidelity contract: documents must never become unreadable without their plugins — they degrade to the declared baked form. |
+| `tools` | tool ids | `host.contribute.tool`, or the SDK's `contributeTool` |
+| `panels` | panel ids | `host.contribute.panel` (React) or `host.contribute.schemaPanel` (declared rows the host draws) |
+| `commands` | command ids | `host.contribute.command` |
+| `editContexts` | `{ type, entry: "doubleClick", priority? }[]` | `host.contribute.editContext`. A double-click on matching content enters it. `"doubleClick"` is the only `entry`. |
+| `objectTypes` | `{ type, bakedFallback: "group" \| "rectangle" \| "raster" }[]` | `host.contribute.objectType`: a plugin-defined kind of frame, recognised by the plugin's own metadata. `bakedFallback` names the plain form it has in the document. |
+| `importers`, `exporters` | ids | `host.contribute.importer`, `host.contribute.exporter` |
+| `presentations`, `views` | ids | `host.contribute.presentation` (a full-screen surface), `host.contribute.view` (a surface in place of the canvas) |
+| `objectModel` | `{ kinds, commands?, templateFields? }` | `host.contribute.objectModel`: object kinds and typed commands, with their schemas |
+| `partTypes` | `{ type, role, format, linkable? }[]` | Nothing: it describes the parts the plugin writes with `host.parts` |
+
+A path to a `*.panel.json` is allowed among `panels`. `validate` checks that the
+file exists; no host reads it.
+
+An entry only allows a registration. To find entries your code never registers,
+use the SDK's `checkManifestConformance` in a test.
 
 ## The namespace rule
 
-Every id in `contributes.tools`, `contributes.commands`, and panel ids must
-start with `<id>.` — `paged-plugin validate` rejects manifests that violate
-it, and the host throws at registration time. One rule, enforced twice, and it
-is deliberately the same chokepoint where per-capability checks will attach.
+The ids of tools, panels, commands, importers, exporters, presentations and views
+start with `<id>.` — `paged-plugin validate` rejects manifests that violate it,
+and the host throws at registration. Edit contexts, object types and object kinds
+are names of content, not ids, and have no prefix.
 
 ## Validation
 
 ```bash
-paged-plugin validate path/to/manifest.json
-# ✓ media.paged.draw@0.2.0 valid (apiVersion ^0.2)
+npx paged-plugin validate path/to/manifest.json
+# ✓ com.example.hello@0.1.0 valid (apiVersion ^0.2)
 ```
 
-The CLI checks: schema shape, the id pattern, semver fields, the namespace
-rule for every contributed id, and that referenced `*.panel.json` files exist
-relative to the manifest. It is dependency-free and safe to run in CI.
+The CLI checks the schema's shape, the id pattern, the version fields, the
+namespace rule for every contributed id, that referenced `*.panel.json` files
+exist relative to the manifest, and the size of the WebAssembly files it finds. A
+command without declared arguments is a warning: people can run it, scripts and
+the command line cannot. The CLI has no dependencies and is safe to run in CI.
