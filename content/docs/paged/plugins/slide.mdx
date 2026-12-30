@@ -6,7 +6,7 @@ diataxis: explanation
 status: draft
 owner: paged-docs
 describes: [plugin-slide]
-reviewed: "2026-11-21"
+reviewed: "2026-12-30"
 ---
 
 **In short:** `paged.slide` makes presentations a document type. A PowerPoint
@@ -37,8 +37,10 @@ still in development.
   edits inside SmartArt, added table rows, and others) is listed one line per
   shape and written as the deck had it. Checked by PowerPoint opening the written
   deck without a repair prompt; an unedited document exports the original bytes.
-- A slide show (from the beginning or the current slide) and a presenter view,
-  with PowerPoint's transitions drawn as WebGPU shaders.
+- A slide show (F5 from the beginning, Shift+F5 from the current slide) and a
+  presenter view (Alt+F5) with the notes, the next slide, a timer and the audience
+  in a window of its own. PowerPoint's transitions are drawn as WebGPU shaders;
+  without WebGPU the show cuts from slide to slide and says so once.
 - Animations (experimental): a slide's PowerPoint timeline is read, played in
   the show, previewed on the canvas, edited in the Animations pane (add, remove,
   timing, order, the Animation Painter, motion paths) and written back.

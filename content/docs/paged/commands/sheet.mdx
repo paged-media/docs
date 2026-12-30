@@ -6,7 +6,7 @@ diataxis: reference
 status: draft
 owner: paged-docs
 describes: [sheet]
-reviewed: "2026-11-16"
+reviewed: "2026-12-30"
 ---
 
 **Put a workbook on the page, and change it, without the grid.**
@@ -33,9 +33,11 @@ sheet name with spaces: `'My Sheet'!A1`). How to call them:
 
 The result is `{ frame, frames }`, each a `textFrame:<id>` address.
 
-- **One frame:** one table in a new frame, one undo step.
+- **One frame:** one table in a new frame, one undo step. On `main`, for the release
+  after 0.90.0, a range that does not fit its page goes on over pages the engine
+  adds; one placement puts its first 10,000 rows on pages and says so.
 - **A print area of several ranges** places one table per area, in order, each in
-  its own frame below the previous one (one undo step per area), and `frames`
+  its own frame below the previous one, all as one undo step, and `frames`
   lists them. With a `chain`, the areas paginate in sequence, each with its own
   header rows.
 - **A chain** paginates the range across the chain's frames, repeating
@@ -103,11 +105,10 @@ The sheet's other typed commands — `newWorkbook`, `addSheet`, inserting and
 deleting rows and columns, `fillDown`, `fillRight`, `clearCells`, `sortRange`,
 `findInSheet`, `findReplace`, `lowerToFrame`, `lowerChartToFrame`,
 `sheetFromDataset`, `publishDataset` — are listed with their schemas by
-`paged commands --owner media.paged.sheet`.
+`paged-node commands --owner media.paged.sheet`.
 
 ## Limits
 
-A placed table does not follow the in-frame grid's scrolled window yet; a
-paginated chain is not found again after the document is reopened; formulas are
-written in the en-US dialect; and a version of paged from before chart deletes
+A placed table does not follow the in-frame grid's scrolled window yet; formulas
+are written in the en-US dialect; and a version of paged from before chart deletes
 reads the charts after a deleted one one number lower.

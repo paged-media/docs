@@ -6,19 +6,19 @@ diataxis: how-to
 status: published
 owner: paged-docs
 describes: [scripting, data, the-renderer, round-tripping, package-anatomy]
-reviewed: "2026-11-21"
+reviewed: "2026-12-30"
 ---
 
 **Can Paged do the jobs a team runs on Adobe InDesign Server?**
 
 **In short:** many of them, and in the open. Paged's engine runs without a desktop
-application: the `paged` command line and its HTTP engine service open IDML, run
+application: the `paged` command line and its HTTP services open IDML, run
 JavaScript against the document, merge records into a template and write PDF/X-4,
-IDML, `.paged` and PNG. It is one program you build or install, with no seat or
-licence server in the loop. Some jobs are not covered yet: it does not read `.indd`
-files, it does not run ExtendScript, and Data Merge from the command line needs a
-source checkout. The table below says which job is which, with each status read
-from the [capability record](/docs/paged/state/matrix).
+IDML, `.paged`, PNG and JPEG. It is one program you install from npm or build, with
+no seat or licence server in the loop. Some jobs are not covered: it does not read
+`.indd` files, and it runs an InDesign Server script only as far as the part of the
+scripting object model it supports. The table below says which job is which, with
+each status read from the [capability record](/docs/paged/state/matrix).
 
 <SoftwareApplicationLd />
 
@@ -32,22 +32,24 @@ track, and its status is said in words.
 | --- | --- | --- |
 | Open a template without a desktop app | `paged` opens IDML and `.paged` headless; a `.paged` file is itself a valid IDML package | <SupportBadge feature="package-anatomy.core-import" compact lifecycle /> <SupportBadge feature="package-anatomy.paged-container" compact lifecycle /> |
 | Save back as IDML | `paged export --format idml`; an unchanged document re-serializes byte for byte | <SupportBadge feature="round-tripping.idml-reserialization" compact lifecycle /> |
-| Open native `.indd` files | Not supported: export IDML from InDesign once, then work from IDML | Not supported |
+| Open native `.indd` files | Not supported: export IDML from InDesign once, then work from IDML. `paged ids converter` prints a script that does the export in your own InDesign | Not supported |
 | Scripted layout changes | JavaScript against the `paged.*` API: `paged script`, `paged set`, `paged invoke` | <SupportBadge feature="scripting.cli" compact lifecycle /> <SupportBadge feature="scripting.full-mutation-surface" compact lifecycle /> |
-| Run existing ExtendScript (`.jsx`) or UXP scripts | No compatibility layer: scripts are rewritten against `paged.*`, which has its own object model | Not supported |
+| Run existing ExtendScript (`.jsx`) or UXP (`.idjs`) scripts | `paged ids run` runs one; `paged ids serve` answers the SOAP calls that send them (`RunScript` and sessions). A member Paged does not support throws an error that names it; compiled `.jsxbin`, AppleScript and VBScript are refused | New in 0.90.0, part of the object model |
 | A long-running engine process to send work to | `paged session` speaks NDJSON on stdin/stdout | <SupportBadge feature="scripting.headless-run" compact lifecycle /> |
-| An engine service to call over HTTP | `paged engine-serve` answers `POST /run`, one stateless call per job, and exports PDF/X-4 in the call (see the worked example) | <SupportBadge feature="scripting.engine-serve" compact lifecycle /> |
-| Data Merge: template + CSV into a merged document | `paged-node merge` (single or multiple records per page, one document per record) | <SupportBadge feature="data.lower.merge-plan" compact lifecycle /> <SupportBadge feature="data.lower.merge-writer" compact lifecycle /> |
-| Catalogue and per-group batch runs | `paged-node generate --per record\|group` writes one finished file per record or per group of records (on `main`, next release); paged.data's record flow lays out catalogues | <SupportBadge feature="data.automation.batch" compact lifecycle /> |
+| An engine service to call over HTTP | `paged serve` answers `POST /run`, one stateless call per job, and exports PDF/X-4 in the call (see the worked example) | <SupportBadge feature="scripting.engine-serve" compact lifecycle /> |
+| A queue of jobs | `paged jobs serve` takes jobs over HTTP (export, merge, relink, package, script), runs them on its instances and serves their outputs | New in 0.90.0 |
+| Data Merge: template + CSV into a merged document | `paged data merge` (single or multiple records per page, all records or a selection) | <SupportBadge feature="data.lower.merge-plan" compact lifecycle /> <SupportBadge feature="data.lower.merge-writer" compact lifecycle /> |
+| Catalogue and per-group batch runs | `paged-node generate --per record\|group` writes one finished file per record or per group of records, from a source checkout; paged.data's record flow lays out catalogues | <SupportBadge feature="data.automation.batch" compact lifecycle /> |
 | PDF and PDF/X-4 export | `paged export --standard pdfx4 --cmyk-profile …`, fonts subset and embedded | <SupportBadge feature="the-renderer.pdf-export" compact lifecycle /> <SupportBadge feature="the-renderer.pdf-font-embedding" compact lifecycle /> |
 | Printer's marks and bleed | `paged export --marks` | <SupportBadge feature="the-renderer.pdf-export-marks" compact lifecycle /> |
 | Tagged PDF and bookmarks | `paged export --tagged --bookmarks` | <SupportBadge feature="the-renderer.pdf-tagged" compact lifecycle /> |
-| Page images | `paged render` writes PNG at any resolution; there is no JPEG or EPS page export | <SupportBadge feature="the-renderer.snapshots" compact lifecycle /> |
-| Preflight before output | Export reports its findings; `paged-node preflight` runs the exporter's checks on their own and exits 1 on an error (on `main`, next release) | <SupportBadge feature="the-renderer.export-diagnostics" compact lifecycle /> |
-| Package for output (links and fonts) | `paged package` writes the package folder and its report; on `main`, with the `.paged` beside the IDML, and as `paged-node package` from npm too | <SupportBadge feature="the-renderer.package-collect" compact lifecycle /> |
-| Fonts on the server | `--fonts <dir>` registers every face in a folder; both command lines fall back to a bundled face (Inter; in the npm package from 0.74.2), and `--no-default-font` turns that off | <SupportBadge feature="the-renderer.font-registry" compact lifecycle /> |
-| Snippets, InCopy files and books | Not yet | <SupportBadge feature="companion-formats.idms-icml" compact lifecycle /> <SupportBadge feature="companion-formats.book" compact lifecycle /> |
-| A hosted service with accounts and a queue | paged.server's headless lane runs `paged engine-serve` in a container; it is not deployed yet | In development |
+| Page images | `paged render` writes PNG or JPEG at any resolution; there is no EPS page export | <SupportBadge feature="the-renderer.snapshots" compact lifecycle /> |
+| Preflight before output | `paged preflight` checks links, fonts, overset text and what the render reports, as text or `--json` (`--strict`, on `main`, exits 1 on an error); export reports its findings too | <SupportBadge feature="the-renderer.export-diagnostics" compact lifecycle /> |
+| A person's approval before output | `paged sign-off` records who approved the document, and `paged data publish --approved` writes a run only when its checks pass and its pages match what was signed off (on `main`, for the release after 0.90.0) | <SupportBadge feature="data.sign-off" compact lifecycle /> |
+| Package for output (links and fonts) | `paged package` writes the package folder and its report, with the `.paged` beside the IDML | <SupportBadge feature="the-renderer.package-collect" compact lifecycle /> |
+| Fonts on the server | `--fonts <dir>` registers every face in a folder, beside the fonts installed on the machine; text in a missing family falls back to a bundled face (Inter), and `--no-default-font` turns that off | <SupportBadge feature="the-renderer.font-registry" compact lifecycle /> |
+| Snippets, InCopy files and books | `paged snippet` writes and places IDML snippets (`.idms`); InCopy files and books are not supported | <SupportBadge feature="companion-formats.idms-icml" compact lifecycle /> <SupportBadge feature="companion-formats.book" compact lifecycle /> |
+| A hosted service with accounts | paged.server's headless lane runs the engine service in a container; it is built and tested, not deployed | Not deployed |
 
 **Licensing.** The engine is <Fact id="license.engine" />. Running it on as many
 servers or cores as you need costs nothing under the open licence; the commercial
@@ -55,26 +57,18 @@ licence is there when its terms do not fit.
 
 ## Worked example: a template and a CSV to PDF/X-4
 
-The commands below were run against the engine built from the main branch after
-v0.74.2. They make a three-field price card, merge three records into it and export
-print PDF.
+The commands below were run with `@paged-media/paged` 0.90.0 from npm. They make a
+three-field price card, merge three records into it and export print PDF.
 
-### 1. Build the tools
+### 1. Install the tools
 
 ```bash
-# The Rust command line, from a checkout of paged-media/paged
-cd engine/core && cargo build --release -p paged-cli   # → target/release/paged
-
-# Data Merge runs in the Node command line over the paged.data module
-bun install
-moon run data:wasm      # paged.data's engine, its SQL store included
+npm install @paged-media/paged     # then `npx paged …`, written `paged …` below
 ```
 
-In the steps below, `paged` is that binary and `paged-node` is
-`bun src/bin.ts` run in `apps/cli`, where the paged.data module resolves. The
-published [`@paged-media/paged`](/docs/paged/cli/npm) package carries the same Node
-command without paged.data, so it exports (PDF/X-4 too, from 0.74.2:
-`--pdf-standard pdfx4 --cmyk-profile <file.icc>`) but does not merge.
+The package brings the engine's own command line for your platform; the example
+needs nothing else. To build the same program from a checkout of `paged-media/paged`,
+run `cargo build --release -p paged-cli` in `engine/core`.
 
 ### 2. Make the template
 
@@ -110,22 +104,18 @@ Pencil set (12),PS-012,7.50
 ```
 
 ```bash
-paged-node merge template.idml --data products.csv --out out --format paged \
-  --plugins=@paged-media/data
+paged data merge template.idml --source products.csv -o merged.paged
+# merged.paged — paged, 12456 bytes: 3 record(s) on 3 page(s)
 ```
 
-```json
-{ "records": 3, "format": "paged",
-  "outputs": [{ "path": "out/template-merged.paged", "pages": 3, "records": 3, "overset": [],
-                 "bytes": 14953 }] }
-```
+The source is a CSV file or a tab-delimited `.txt`, read by the rules of InDesign's
+Data Merge. `--records 1-3,7` merges a selection, `--per-page multiple` lays several
+records on a page, rows or columns first, and `-o` may name an `.idml` or a `.pdf`
+instead.
 
-`--per-record` writes one document per record instead, and
-`--records-per-page multiple` lays several records on a page, rows or columns first.
-
-On `main` (next release), `paged-node generate` is the batch verb: one finished
-file per record, or per group of records that share a field, each written
-straight to PDF through the editor's own exporter when paged.publish is loaded:
+`paged-node generate` is the batch verb: one finished file per record, or per group
+of records that share a field. It needs the paged.data module, which is not on npm,
+so it runs in a source checkout:
 
 ```bash
 paged-node generate template.idml --data products.csv --out cards --format pdf \
@@ -142,16 +132,17 @@ See [paged generate](/docs/paged/cli/generate).
 PDF/X-4 needs an output intent, so give the press's CMYK profile:
 
 ```bash
-paged export out/template-merged.paged --standard pdfx4 \
+paged export merged.paged --standard pdfx4 \
   --cmyk-profile press.icc --output-condition "Your press condition" -o catalogue.pdf
 ```
 
 The result is a three-page PDF/X-4 with the profile as its output intent and the
-text as real, embedded text.
+text as real, embedded text. `paged data merge` takes the same options, so with
+`-o catalogue.pdf` it writes this file in one step.
 
 ### The same job over HTTP
 
-`paged engine-serve` keeps no state: each call brings the document, an optional
+`paged serve` keeps no state: each call brings the document, an optional
 script and the CMYK profile, and asks for a rendered page and the PDF/X-4 back.
 Here a script fills the template's three fields for one record:
 
@@ -166,7 +157,7 @@ console.log('filled', lines.length, 'fields');
 ```
 
 ```bash
-paged engine-serve --port 8787 --workers 4 &
+paged serve --port 8787 --instances 4 &
 
 jq -n --rawfile script fill.js --arg file "$(base64 -i template.idml)" \
   --arg icc "$(base64 -i press.icc)" \
@@ -186,39 +177,35 @@ a list of these; a list answers `files: [{format, file}]` in order. A
 `cmykProfile` that is not an ICC CMYK profile is answered 400 with a JSON error,
 and a server started with such a `--cmyk-profile` refuses to start.
 
-Each call runs on an engine of its own. `--workers` calls run at once (default:
+Each call runs on an engine of its own. `--instances` calls run at once (default:
 the machine's parallelism), up to `--queue` more wait (default 64), and one more is
 answered 503 straight away. Any instance can answer any call, so more throughput
 is more instances behind a load balancer.
 
-<Callout type="info">
-Text a script adds to a document that had none, and the check on `cmykProfile`,
-were fixed on main after v0.74.2. Built from v0.74.2, such text comes back
-without a font and an empty profile gives a broken output intent.
-</Callout>
-
 ## What to check before you move a workflow
 
-- **Fonts.** The bundled face is a fallback, so text in families you have not
-  registered is set in Inter. Register your real faces with `--fonts` (or bind
-  one with `--font-family`); `--no-default-font` shows what a document is missing.
-- **Linked images.** `paged` does not resolve `Links/…` files from the disk; put
-  pictures in with `paged place`, or name image fields in a merge
-  (`--image-field`, `--image-base`).
+- **Fonts.** The bundled face is a fallback, so text in families that are neither
+  registered nor installed is set in Inter. Register your real faces with `--fonts`
+  (or bind one with `--font-family`); `paged fonts <doc>` lists what serves each face.
+- **Linked images.** `paged` reads a document's links from the disk: from the path
+  the link names, the document's folder and its `Links/`, a `--link-folder`, or a
+  path mapped with `--link-map`. `paged links list <doc>` says which are missing.
 - **Numbers in data.** A merge reads CSV fields as written, so `9.90` stays
-  `9.90`. To sort a merge numerically, cast in its query (SQLite's dialect):
+  `9.90`. It keeps the file's order; `paged-node generate` can sort and select with
+  a query (SQLite's dialect):
   `--query 'SELECT * FROM "data" ORDER BY CAST(price AS DOUBLE)'`.
-- **Text that does not fit.** A merge's `overset` lists the records whose text
-  overflowed. In the editor, paged.data also lists overset text, missing or
-  low-resolution pictures and empty values in the Problems panel (on `main`,
-  experimental).
-- **Scripts.** Plan the port from ExtendScript as a rewrite; the
+- **Text that does not fit.** The merge's `--json` answer lists the records whose
+  text overflowed in `overset`. In the editor, paged.data also lists overset text,
+  missing or low-resolution pictures and empty values in the Problems panel
+  (experimental).
+- **Scripts.** Run a copy of each script with `paged ids run <script.jsx>` and look
+  at what it reports. Where the object model stops, port that part to `paged.*`; the
   [scripting reference](/docs/paged/scripting) lists every function and path.
 
 ## Related
 
 - [Command line (paged)](/docs/paged/cli) — every command and flag, including
-  `engine-serve`, `session` and `mcp`.
+  `serve`, `session` and `mcp`.
 - [Scripting with paged.\*](/docs/paged/scripting) — the API the scripts above use.
 - [paged generate](/docs/paged/cli/generate) and
   [preflight and package](/docs/paged/cli/preflight-and-package) — batches,
@@ -241,11 +228,12 @@ describe compatibility and the jobs compared.
 
 **Is Paged a drop-in replacement for InDesign Server?**
 No. It does the same kinds of job with its own command line, engine service and
-JavaScript API. Templates move as IDML; scripts are rewritten.
+JavaScript API. Templates move as IDML; a script runs as it is only where Paged
+supports every member it uses, and the rest is rewritten.
 
 **Does it run on Linux and in containers?**
 The engine is a Rust program with no desktop dependency. paged.server's headless
-lane defines a container for `paged engine-serve`; it is not built or deployed yet.
+lane defines a container for the engine service; it is not deployed yet.
 
 **Can it open `.indd` files?**
 No. Paged reads and writes IDML, InDesign's open interchange format.

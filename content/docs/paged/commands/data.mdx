@@ -6,7 +6,7 @@ diataxis: reference
 status: draft
 owner: paged-docs
 describes: [data]
-reviewed: "2026-11-21"
+reviewed: "2026-12-30"
 ---
 
 **Data publishing without the panels.**
@@ -76,6 +76,12 @@ and `imageFields` (rectangle id → field, `photo` or `@photo`). It answers
 `{ ok, records, pages, overset, oversetRecords, undoSteps, message, diagnostics }`;
 `undoSteps` is how many undos take the document back to the template.
 
+**`repeat`** (on `main`, for the release after 0.90.0) repeats one group of page
+items once per record: `repeat { group, query?, columns?, columnGapPt?, rowGapPt?,
+imageFields?, fit?, imageBase?, preview? }`. The group's text frames hold `<<field>>` placeholders, each copy is as
+tall as its own content, and the run is one undo step. With `preview` it measures
+the copies and writes nothing.
+
 **`planBatch`** splits the records into the units of a batch:
 
 | Argument | Meaning |
@@ -91,7 +97,7 @@ const plan = JSON.parse(await paged.invoke('media.paged.data.planBatch',
 //   units: [{ label: "x", records: [0, 2] }, { label: "y", records: [1] }] }
 ```
 
-`paged generate` is this loop: plan, then for each unit merge its records,
+`paged-node generate` is this loop: plan, then for each unit merge its records,
 write the file and undo the merge's steps.
 
 **Catalogues** from a [template](/docs/paged/templates#catalogues):
@@ -105,7 +111,7 @@ refuses the whole run, with each problem listed.
 ```bash
 paged-node invoke card.paged media.paged.data.runCatalogue '{}' -o catalogue.paged \
   --plugins=@paged-media/data
-# result: { "ok": true, "instances": 3, "records": 3, "undoSteps": 2 }
+# result: { "ok": true, "instances": 3, "records": 3, "undoSteps": 1 }   (0.90.0: 2)
 ```
 
 ## Inspection
@@ -118,13 +124,15 @@ These change nothing:
 | `refreshDiff` | — | Per binding, `{ binding, change: "changed" \| "unchanged" \| "added" \| "removed", before?, after? }` |
 | `previewRecordFlow` | `binding` | `{ total, blocks }` for a record-flow binding |
 
-`paged commands --owner media.paged.data` lists the rest (data sets,
+`paged-node commands --owner media.paged.data` lists the rest (data sets,
 variables and their libraries, `refresh`, `exportDataMergeTemplate`).
 
 Record status, data issues, picture columns and transforms are not typed
 commands: other modules and extensions reach them through the plugin SDK's data
 door (`data@1`), and the editor through the Data panel
-([paged.data](/docs/paged/plugins/data)).
+([paged.data](/docs/paged/plugins/data)). Neither is the sign-off of a publication
+(on `main`, for the release after 0.90.0): a person gives it, in the Data
+workspace's Publish step or with `paged sign-off`.
 
 ## Limits
 

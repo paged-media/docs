@@ -6,14 +6,16 @@ diataxis: explanation
 status: draft
 owner: paged-docs
 describes: [plugin-platform]
-reviewed: "2026-10-12"
+reviewed: "2026-12-30"
 ---
 
 **In short:** plugins add new *kinds of content* to a paged document. The
 first-party plugins are built on the same [Plugin SDK](/docs/paged/plugin-sdk)
-contract any third party uses, so they are its worked examples. Each renders into
-the document through the engine's scene-layer surfaces and persists into the
-`.paged` container. They are the built-in modules of the
+contract any third party uses, so they are its worked examples. The editor loads
+these built-in modules only for now; a plugin of your own runs in its tests and on
+the command line. Each writes content into the document, or draws it through the
+engine's scene layers, and persists into the `.paged` container. They are the
+built-in modules of the
 [`paged-media/paged`](https://github.com/paged-media/paged/tree/main/modules) repository,
 one directory each under `modules/` (`draw`, `web`, `image`, `sheet`, `data`, `doc`,
 `slide`, `publish`). The engine is <Fact id="license.engine" />; the plugins are
@@ -33,8 +35,9 @@ one directory each under `modules/` (`draw`, `web`, `image`, `sheet`, `data`, `d
 - **[paged.publish](/docs/paged/plugins/publish)** — IDML import and export, and
   PDF as an editable document.
 
-Plus **[plugin-template](/docs/paged/plugins/template)** — the fork-and-go
-starter, a repository of its own outside the monorepo.
+To start one of your own, run `npx -p @paged-media/plugin-sdk paged-plugin init
+my-plugin`: it writes a working plugin with its tests, against the published SDK
+([Plugin template](/docs/paged/plugins/template)).
 
 ## Plugin capability state
 
