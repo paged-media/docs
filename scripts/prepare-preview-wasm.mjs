@@ -5,14 +5,14 @@
 // Decision-B path: the preview no longer builds paged-sdk from a core checkout
 // (the retired scripts/build-preview-wasm.sh). It consumes the wasm bundled with
 // `@paged-media/viewer` — the published viewer at the release pinned in
-// package.json (0.74.1 → engine v0.74.1). Its `./session` entry is the
+// package.json (0.90.0 → engine v0.90.0). Its `./session` entry is the
 // ViewerSession: the package ships `wasm/paged_sdk.js` (the wasm-bindgen
 // `--target web` glue) + `wasm/paged_sdk_bg.wasm`, already wasm-opt'd by the
 // release workflow.
 //
 // We copy both into public/preview so they are served as plain static assets,
 // loaded lazily by the LivePreview client component (NOT bundled into any page
-// JS — the 7 MB wasm only travels on interaction/viewport). The component loads
+// JS — the wasm only travels on interaction/viewport). The component loads
 // the glue from /preview/paged_sdk.js and passes an explicit wasmUrl of
 // /preview/paged_sdk_bg.wasm, so resolution doesn't depend on import.meta.url
 // surviving the static export's asset hashing.

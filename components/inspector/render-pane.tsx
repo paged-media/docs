@@ -344,7 +344,7 @@ export function RenderPane({
           The renderer does not yet report substitutions itself.
         </span>
         {/* Page ↔ element linking needs the viewer to name the element under a
-            point and the bounds of an element; @paged-media/viewer 0.74.1 has
+            point and the bounds of an element; @paged-media/viewer 0.90.0 has
             neither (docs/status.md, ADR 809). Say so rather than guess from the XML. */}
         <span style={muted} data-page-link-note="">
           Page and elements are not linked yet: the published viewer draws the page but does not report which element
