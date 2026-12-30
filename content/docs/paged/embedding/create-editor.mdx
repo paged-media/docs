@@ -87,7 +87,7 @@ editor.on((e) => {
 |---|---|---|
 | `profile` | `string \| EditorProfile` | A preset id (`full`, `template-fill`, `form`, `viewer`, `solo:draw`, …) or a profile that `extends` one. Default `full`. |
 | `role` | `'author' \| 'editor' \| 'filler' \| 'viewer'` | The session's role; overrides the profile's. |
-| `permissions` | `{ export?, open?, place? }` | `false` withholds it at every door: menus, shortcuts, search, drops, scripts and the handle (`notPermitted`). |
+| `permissions` | `{ export?, open?, place? }` | `false` withholds it at every door: menus, shortcuts, search, drops, scripts and the handle (`notPermitted`). In `template-fill`, `form` and `viewer` the host brings the document, so `open` is withheld there unless you set it to `true`; the handle's own `load` and `newDocument` work either way. |
 | `locale`, `messages` | `string`, `Record<string, string>` | The editor's language, and its catalogue when the host has one. See [Languages](/docs/paged/embedding/languages). |
 | `settings` | `HostSettings` | Settings the host provides: `provided: { 'paged.units': { value: 'mm' } }` shows the value as the host's, locked unless `locked: false`. `managed: ['saving']` says what the host looks after itself. |
 | `storage` | `'memory' \| 'local' \| 'none' \| EditorStorage` | Where the editor keeps its settings (theme, panel layout, recent commands). Default `'memory'`, for this editor's lifetime. `'local'` uses `localStorage`; an `EditorStorage` (`getItem`, `setItem`, `removeItem`) is the host's own store. |
@@ -326,7 +326,9 @@ mounted.dispose();
 ```
 
 It takes `profile`, `actions`, `permissions`, `services`, `storage`, `assetBase` and
-`engineWasm`, with the meaning they have above.
+`engineWasm`, with the meaning they have above. With a customer's preset
+(`template-fill`, `form`, `viewer`) set `permissions: { open: true }`, or the person
+has no way to open a document.
 
 ## Related
 
