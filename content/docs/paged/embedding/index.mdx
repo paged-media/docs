@@ -72,7 +72,9 @@ another origin, [the editor in an iframe](/docs/paged/embedding/iframe) with
   `back`, `restart`. For a shop, the price (`setQuote`) and the acknowledgement:
   see [Orders](/docs/paged/embedding/create-editor#orders).
 - **What a customer may not do**: `permissions` withholds export, opening files
-  and placing files everywhere, the engine included for the export.
+  and placing files everywhere, the engine included for the export. In the presets
+  for customers (`template-fill`, `form`, `viewer`) opening files is withheld from
+  the start: while your document is on its way, they see "Opening the document…".
 - **What it shares**: where settings are kept (`storage`), and which services of
   the page's origin the editor may ask (`services`). It asks for none unasked.
 
