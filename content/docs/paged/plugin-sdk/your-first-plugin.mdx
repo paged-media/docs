@@ -194,7 +194,7 @@ commands on a `.paged` or `.idml` file:
 ```bash
 npm install -D @paged-media/paged
 npx paged-node invoke brochure.idml com.example.hello.command.report '{}' \
-  --plugins ./src/index.ts --no-save
+  --plugins ./src/index.ts -o checked.paged
 ```
 
 ```json
@@ -202,14 +202,19 @@ npx paged-node invoke brochure.idml com.example.hello.command.report '{}' \
   "command": "com.example.hello.command.report",
   "applied": true,
   "result": "0 selected, 1 pages",
-  "saved": null,
+  "saved": {
+    "path": "/work/checked.paged",
+    "format": "paged",
+    "bytes": 41508
+  },
   "wrote": null
 }
 ```
 
 `--plugins` takes the module's file, not its directory. A bundle is code that
-runs with your rights, so none loads unless you name it. Without `--no-save` the
-command line writes the document back after the command.
+runs with your rights, so none loads unless you name it. `-o` names the file the
+result goes to. Always give it: 0.90.0 writes back into `brochure.idml` without
+it, and later versions write nothing.
 
 ## 6 · In the editor
 
