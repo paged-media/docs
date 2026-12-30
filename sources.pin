@@ -57,6 +57,15 @@
         "idml-coverage.json": "engine/core/docs/reference/idml-coverage.json"
       }
     },
+    "editor-types": {
+      "$comment": "The public types of @paged-media/editor (its written-out contract) and the wire types it names. The embedding pages' samples are type-checked against them (scripts/check-embedding-samples.mjs).",
+      "repo": "paged",
+      "ref": "main",
+      "files": {
+        "types.ts": "apps/editor/packages/editor/src/types.ts",
+        "wire.d.ts": "platform/extensions/packages/plugin-api/src/wire.d.ts"
+      }
+    },
     "editor-catalog": {
       "$comment": "The editor's programmable client surface (@paged-media/client): its members and the wire kinds they reach. One column of the surface table.",
       "repo": "paged",

@@ -5,7 +5,7 @@ tier: intermediate
 diataxis: how-to
 status: draft
 owner: paged-docs
-reviewed: "2026-10-23"
+reviewed: "2026-12-30"
 ---
 
 **The editor speaks the host's language.**
@@ -20,20 +20,22 @@ the same choice through `host.strings`.
 ## Choosing the language
 
 ```ts
-const editor = await createEditor(el, { profile: 'template-fill', locale: 'de' });
+import { createEditor } from '@paged-media/editor';
+
+const editor = await createEditor(element, { profile: 'template-fill', locale: 'de' });
 ```
 
 The editor finds the catalogue for `locale` in this order:
 
 1. `messages`, when the host passes them — a catalogue of message keys to text;
 2. English for `en` and `en-*`;
-3. a language the editor ships — German, `de` (and `de-AT`, `de-CH`, … fall back
-   to it) — unless the host gives an `assetBase`;
-4. `<assetBase>/locales/<locale>.json`, fetched.
+3. `<assetBase>/locales/<locale>.json`, when the host gives an `assetBase`;
+4. a language the editor ships — German, `de` (and `de-AT`, `de-CH`, … fall back
+   to it).
 
 A key a catalogue lacks shows its English text, and a catalogue that cannot be
 found leaves the editor in English with a warning in the console; the editor
-never fails to start over a language. Through [the iframe](/docs/paged/embedding/iframe)
+never fails to start over a language. `de_AT` is read as `de-AT`. Through [the iframe](/docs/paged/embedding/iframe)
 the same `locale`, `messages` and `assetBase` go in `connectEditor`'s config.
 On the editor's own page, `?locale=de` does the same.
 
@@ -76,9 +78,6 @@ host.strings.t(M.count, { count: 3 });   // in the editor's language, else Engli
   follow the language the host chose.
 - Without an editor to back it (a headless host, the command line),
   `host.strings` answers English and `supports("strings@1")` is false.
-
-`host.strings` is on `main` and ships with the next `@paged-media/plugin-sdk`
-release.
 
 The language demo of the [demo gallery](https://play.paged.media/demos/)
 switches the same template between English and German.

@@ -5,7 +5,7 @@ tier: intermediate
 diataxis: reference
 status: draft
 owner: paged-docs
-reviewed: "2026-10-22"
+reviewed: "2026-12-30"
 ---
 
 **A feature switch narrows a preset without rewriting it.**
@@ -28,14 +28,14 @@ security** — what must not happen to a document is a
 | `menu` | `menu:Object/Lock` | a menu entry, by its path |
 | `keybinding` | `keybinding:alt+cmd+0→paged.view.fitSpread` | one key onto one command; when off, the key stays the page's |
 | `overlay` | `overlay:paged.template-fields` | a canvas overlay |
-| `chrome` | `chrome:rulers`, `chrome:title-bar`, `chrome:thumbnails`, `chrome:context-menu` | canvas furniture and chrome that is not a registry entry |
+| `chrome` | `chrome:rulers`, `chrome:thumbnails`, `chrome:context-menu`, `chrome:all-tools`, `chrome:settings`, `chrome:workspace.multipleDocuments` | canvas furniture and chrome that is not a registry entry |
 
-The ids an editor build offers are published as a generated inventory,
-`apps/editor/apps/canvas/feature-ids.json` in
-[`paged-media/paged`](https://github.com/paged-media/paged/blob/main/apps/editor/apps/canvas/feature-ids.json):
-commands, panels, tools, menu paths and keybindings of the editor and every
-built-in bundle, and the `chrome:` ids. CI fails when it is stale. Overlay ids
-are not listed yet.
+The ids an editor offers are in the package,
+`@paged-media/editor/feature-ids.json`: commands, panels, tools, menu paths and
+keybindings of the editor and every built-in bundle, and the `chrome:` ids. An id
+leaves the list only after two minor releases; until then its `deprecated` entry
+names the replacement, the editor reads the old id as the new one, and
+`editor.on` hears `idDeprecated`. Overlay ids are not listed yet.
 
 ## Rules
 
@@ -66,22 +66,26 @@ the store before the first paint; its keys are ids or globs and its values
 booleans:
 
 ```ts
-{
+const profile = {
   extends: 'full',
   features: { 'command:paged.object.*': false, 'chrome:rulers': false },
-}
+};
 ```
 
-The `template-fill` and `viewer` presets switch off `chrome:context-menu` this
-way. While the editor runs, the [handle](/docs/paged/embedding/create-editor)'s
-`features` is the same store.
+The `template-fill`, `form` and `viewer` presets switch off `chrome:context-menu`,
+`chrome:all-tools` and `chrome:settings` this way; a host that wants one back sets it
+to `true`. While the editor runs, the [handle](/docs/paged/embedding/create-editor)'s
+`features` is the same store. Over [an iframe](/docs/paged/embedding/iframe) only the
+profile's `features` are available.
 
 ## Not a security boundary
 
 A disabled command is still reachable from a script, a plugin or the
 automation surface. Use features to shape what a user is offered; use a
 [role and a template policy](/docs/paged/templates/permissions-and-roles) for
-what must not happen to the document.
+what must not happen to the document, and the config's
+[`permissions`](/docs/paged/embedding/create-editor#editorconfig) for export, opening
+and placing files, which no rule and no script lifts.
 
 ## Related
 

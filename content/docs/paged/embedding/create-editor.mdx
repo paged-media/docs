@@ -1,64 +1,76 @@
 ---
-title: mountEditor and createEditor
-description: Mount the paged editor into a host element, give it host actions, a language and a theme, and drive it through a handle — load, save, fields, role, features.
+title: createEditor and mountEditor
+description: Mount the paged editor into a host element, give it host actions, a price, a language and a theme, and drive it through a handle — load, save, fields, role, orders.
 tier: pro
 diataxis: reference
 status: draft
 owner: paged-docs
-reviewed: "2026-10-23"
+reviewed: "2026-12-30"
 ---
 
 **Mount an editor into your page and drive it from your code.**
 
-**In short:** `mountEditor(element, options)` mounts an editor, configured by a
-[profile](/docs/paged/embedding/profiles-and-presets) and the host's
-**actions**, into any element. `createEditor(element, config)` builds on it and
-resolves, once the shell, its bundles and the first document are up, to an
+**In short:** `createEditor(element, config)` mounts an editor, configured by a
+[profile](/docs/paged/embedding/profiles-and-presets) and the host's **actions**,
+and resolves, once its modules and the first document are up, to an
 **`EditorHandle`**: load and save documents, export a PDF, read and fill
-[template fields](/docs/paged/templates/fields), change the session's role and
-the [theme](/docs/paged/embedding/theming), switch
-[features](/docs/paged/embedding/features) and listen for changes. Every
-write goes through the same engine doors the editor's own UI uses, so a filler's
-handle can change only what the template permits.
+[template fields](/docs/paged/templates/fields), change the session's role and the
+[theme](/docs/paged/embedding/theming), switch
+[features](/docs/paged/embedding/features), take orders and listen for changes.
+Every write goes through the same engine doors the editor's own UI uses, so a
+filler's handle can change only what the template permits. `mountEditor` is the
+lower level: an editor without a handle.
 
-<Callout type="warn">
-**A package with the next release.** The embedding API is built on `main` as the
-npm package `@paged-media/editor` (`createEditor`, `mountEditor` and the types;
-`./iframe` for `connectEditor`; `./presets`; `./style.css`;
-`./feature-ids.json` and `./theme-tokens.json`), with React 19.3 or later as a
-peer and the engine, `@paged-media/paged`, as a dependency. It is not on npm
-yet; until it is, a host builds the editor from its source
-(`apps/editor/apps/canvas/src/embed` in
-[`paged-media/paged`](https://github.com/paged-media/paged)). The editor renders
-with WebGPU and needs a cross-origin-isolated page (COOP `same-origin`, COEP
-`credentialless` or `require-corp`), as the [playground](https://play.paged.media)
-does. A host that cannot isolate its page uses [the iframe](/docs/paged/embedding/iframe).
-</Callout>
-
-Once published:
+## Install
 
 ```bash
 npm i @paged-media/editor react react-dom
 ```
 
-```ts
-import { createEditor } from '@paged-media/editor';
-import '@paged-media/editor/style.css';
+React 19.3 or later is a peer dependency; the engine, `@paged-media/paged`, comes
+with the package. The page must be **cross-origin isolated**, because the engine
+shares memory with its worker:
+
+```text
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: credentialless
 ```
+
+On a page that is not, `createEditor` loads nothing and rejects with the code
+`notCrossOriginIsolated`; the message says what to do. The editor draws with WebGPU
+and, where a browser has none, on the processor. What a bundler needs for the
+package's workers and wasm is in the
+[package's README](https://github.com/paged-media/paged/blob/main/apps/editor/packages/editor/README.md#assets).
+
+| Import | What it is |
+|---|---|
+| `@paged-media/editor` | `createEditor`, `mountEditor`, `isEditorError` and the types. The editor loads on the first call. |
+| `@paged-media/editor/iframe` | [`connectEditor`](/docs/paged/embedding/iframe). No React, no engine. |
+| `@paged-media/editor/style.css` | The editor's stylesheet. |
+| `@paged-media/editor/presets` | `PRESETS`, the preset profiles as data. |
+| `@paged-media/editor/feature-ids.json`, `/theme-tokens.json` | The ids and tokens a host may name. |
 
 ## createEditor
 
 ```ts
-import { createEditor } from './embed';   // apps/editor/apps/canvas/src/embed
+import { createEditor } from '@paged-media/editor';
+import '@paged-media/editor/style.css';
 
 const editor = await createEditor(document.getElementById('editor')!, {
-  profile: 'template-fill',               // a preset id or an EditorProfile
+  profile: {
+    extends: 'template-fill',             // a preset, and what differs from it
+    regions: { 'actions-bar': { items: ['paged.host.submit'] } },
+  },
   locale: 'de',                           // the editor's language; English by default
   document: { bytes: templateBytes, name: 'card.paged' },
   values: { headline: 'Grand opening', showBadge: true },
   actions: {
     save: async ({ bytes, name }) => upload(name, bytes),
-    submit: async () => finish(await editor.getFieldValues()),
+    submit: async (request) => ({
+      requestId: request?.requestId ?? '',
+      accepted: true,                     // or false, with a `reason`
+      reference: await placeOrder(await editor.getFieldValues()),
+    }),
   },
 });
 
@@ -69,113 +81,222 @@ editor.on((e) => {
 
 ### `EditorConfig`
 
+**The editor**
+
 | Field | Type | Meaning |
 |---|---|---|
-| `profile` | `string \| EditorProfile` | A preset id (`full`, `template-fill`, `viewer`, `solo:draw`, …) or a profile. Default `full`. |
+| `profile` | `string \| EditorProfile` | A preset id (`full`, `template-fill`, `form`, `viewer`, `solo:draw`, …) or a profile that `extends` one. Default `full`. |
 | `role` | `'author' \| 'editor' \| 'filler' \| 'viewer'` | The session's role; overrides the profile's. |
+| `permissions` | `{ export?, open?, place? }` | `false` withholds it at every door: menus, shortcuts, search, drops, scripts and the handle (`notPermitted`). |
+| `locale`, `messages` | `string`, `Record<string, string>` | The editor's language, and its catalogue when the host has one. See [Languages](/docs/paged/embedding/languages). |
+| `settings` | `HostSettings` | Settings the host provides: `provided: { 'paged.units': { value: 'mm' } }` shows the value as the host's, locked unless `locked: false`. `managed: ['saving']` says what the host looks after itself. |
+| `storage` | `'memory' \| 'local' \| 'none' \| EditorStorage` | Where the editor keeps its settings (theme, panel layout, recent commands). Default `'memory'`, for this editor's lifetime. `'local'` uses `localStorage`; an `EditorStorage` (`getItem`, `setItem`, `removeItem`) is the host's own store. |
+| `services` | `{ assistant?, models? }` | Services of the page's own origin the editor may use: `assistant`, the editor's proxy at `/api/ai`; `models`, a local image model host behind `/api/ml`. The editor asks for none that is not named. |
+| `assetBase`, `engineWasm` | `string` | Where the host serves the package's files, or the engine's wasm alone, when its bundler does not copy them. |
+
+**The document**
+
+| Field | Type | Meaning |
+|---|---|---|
 | `document` | `{ bytes, name? }` | The document to open: `.paged`, `.idml`, or a template in either. |
-| `seed` | `string` | A seed document to start from, by name (`one-text-frame-selected`, `a-table`, `flyer`, …): a blank US Letter page and the seed's `paged.*` prelude. Ignored when `document` is given; an unknown name refuses with an `EditorError` of code `unknownSeed`. |
-| `sample` | `string` | A sample publication to open, by its id in the sample catalog (a real magazine, catalogue or report, rebuilt from its publisher's PDF and shown for illustration). The catalog is read before anything mounts: an id it does not list, or a catalog that cannot be read, refuses with an `EditorError` of code `unknownSample`. Ignored when `document` is given. The host page's Content-Security-Policy must admit the catalog's host. |
-| `samplesUrl` | `string` | The sample catalog's URL; `https://modules.paged.media/samples/catalog.json` by default. |
-| `actions` | `HostActions` | What the host decides: save, submit, close, back (below). |
+| `seed` | `string` | A seed document to start from, by name (`one-text-frame-selected`, `a-table`, `flyer`, …). Ignored when `document` is given. |
+| `sample` | `string` | A sample publication to open, by its id in the sample catalogue. The page's Content-Security-Policy must admit the catalogue's host. Ignored when `document` is given. |
+| `samplesUrl` | `string` | The sample catalogue's URL; `https://modules.paged.media/samples/catalog.json` by default. |
 | `values` | `Record<string, FieldValue \| string \| boolean>` | Field values to set once the document is open. |
-| `locale` | `string` | The editor's language (`de`); English by default. See [Languages](/docs/paged/embedding/languages). |
-| `messages` | `Record<string, string>` | The locale's catalogue, when the host supplies one. |
-| `storage` | `'memory' \| 'local' \| 'none' \| EditorStorage` | Where the editor keeps its settings (theme, mode, panel layout, recent commands, export options). Default `'memory'`: for this editor's lifetime, so it never touches the host's origin storage unasked. `'local'` uses `localStorage` under the editor's own keys; an `EditorStorage` (`getItem`, `setItem`, `removeItem`) is the host's own store. |
-| `assetBase` | `string` | Where the editor's files are served from; a locale the host does not supply is fetched from `<assetBase>/locales/<locale>.json`. |
+
+**The order**
+
+| Field | Type | Meaning |
+|---|---|---|
+| `actions` | `HostActions` | What the host decides ([below](#host-actions)). |
+| `jobId`, `product` | `string` | The host's ids for the order this document belongs to; every event names the job. |
+| `hostTimeoutMs` | `number` | How long one of the host's actions may take before it counts as unanswered. Default 30 000. |
+
+### Options are checked
+
+What decides a customer's rights is **refused** before anything mounts. What only
+shapes the editor is **told**, and the editor starts without it.
+
+| You write | What happens |
+|---|---|
+| `role: 'Filler'` | Refused: `unknownRole`, "Did you mean `filler`?" |
+| `profile: 'template-fil'`, or a profile object without `extends` | Refused: `unknownProfile`. |
+| `document: { bytes: 'card.paged' }`, or any known option with a value of the wrong kind | Refused: `invalidConfig`, naming the option and what it takes. |
+| `values` the template does not accept | Refused: `invalidValues`, with `problems`. |
+| `profil: 'viewer'`, an unknown region, panel, command or service | Told as a diagnostic, with the closest name the editor knows. |
+
+A refusal is an `EditorError`; branch on its `code`:
+
+```ts
+import { createEditor, isEditorError } from '@paged-media/editor';
+
+try {
+  await createEditor(element, config);
+} catch (error) {
+  if (isEditorError(error) && error.code === 'invalidValues') {
+    showProblems(error.problems ?? []);
+  } else throw error;
+}
+```
+
+A diagnostic goes to the console, to `editor.diagnose().diagnostics`, and as
+`{ type: 'diagnostic' }` to every listener of `editor.on`, also to one that starts
+listening later.
 
 ### `EditorHandle`
 
+**Documents**
+
 | Member | What it does |
 |---|---|
-| `load({ bytes, name? })` | Open a document, replacing the open one. |
+| `load({ bytes, name?, jobId?, values?, product? })` | Open a document in place of the open one. Resolves to its job, `{ jobId, docId, revision }`. If it cannot be opened, or a value is refused, it rejects and the open one stays. |
 | `newDocument(widthPt, heightPt)` | Start a blank one-page document of that size, in points. |
-| `save()` | The open document as `.paged` bytes (`Uint8Array`). |
+| `save()` | The open document as `.paged` bytes. |
 | `exportPdf(options?)` | The open document as PDF bytes. |
+| `open`, `documents`, `activate`, `close` | Several documents, where the profile switches `chrome:workspace.multipleDocuments` on (`full` does). |
+
+The editor copies the bytes you pass, and what it answers is yours.
+
+**Templates**
+
+| Member | What it does |
+|---|---|
 | `fields()` | The template's fields in form order, each with its definition, target, value and overset state. |
 | `getFieldValues()` | The current values, by field name. |
 | `setFieldValues(values)` | Fill fields as **one undo step**, checked against the session's role. Resolves to `{ ok: true }` or `{ ok: false, problems }`; if any value does not fit, none is set. |
-| `setRole(role)` | Change the session's role, in the engine and the UI. |
-| `setTheme({ mode, tokens })` | Switch between the dark and light theme and override design tokens; a token set to `null` returns to the editor's own. See [Theming](/docs/paged/embedding/theming). |
+| `setRole(role)` | Change the session's role, in the engine and the UI. `filler` and `viewer` start the undo history there, so a customer cannot undo what you built before. |
+
+**The editor**
+
+| Member | What it does |
+|---|---|
+| `setTheme({ mode, tokens })` | The dark or light theme, and your brand. See [Theming](/docs/paged/embedding/theming). |
 | `features` | The [feature store](/docs/paged/embedding/features): `enable`, `disable`, `set`, `isEnabled`, … |
-| `on(listener)` | Listen for `{ type: 'ready' }`, `{ type: 'change' }` (any document change, undo, redo or load) and `{ type: 'fieldChange', fields }`. Returns the unsubscribe. |
-| `hostSlot(id)` | The element a profile's `{ kind: "host", id }` region item leaves for the host to render its own component into; `null` until that region is rendered. |
-| `client` | The engine client, for what the handle does not cover. |
+| `on(listener)` | Listen for events (below). Returns the unsubscribe. |
+| `hostSlot(id)` | The element a profile's `{ kind: "host", id }` region item leaves for the host's own component; `null` until that region is rendered. |
+| `fitSelection()` | Zoom the view to the selection. |
+| `diagnose()` | How this editor is set up: isolation, engine, profile, role, storage, your actions, and what is wrong with them. |
 | `dispose()` | Unmount the editor and release its worker. |
 
-A value in `values` and `setFieldValues` may be written short: a string is a
-text value, a boolean a visibility value. The full forms are
-`{ kind: 'text', text }`, `{ kind: 'image', uri }` and
-`{ kind: 'visible', visible }`. See [Fields](/docs/paged/templates/fields) for
-which kinds can be set today.
+A value in `values` and `setFieldValues` may be written short: a string is a text
+value, a boolean a visibility value. The full forms are `{ kind: 'text', text }`,
+`{ kind: 'image', uri }` and `{ kind: 'visible', visible }`. `fields()` lists
+module fields too (a sheet's cell, a doc's block); their values go through their
+module, which the editor's template form and
+[`paged template fill`](/docs/paged/cli/template) do. `setFieldValues` refuses one
+with "a module field is set through its module".
 
-`fields()` lists module fields too (a sheet's cell, a doc's block), but
-`setFieldValues` sets the engine's own kinds only: a module field's value goes
-through its module, which the editor's template form and
-[`paged template fill`](/docs/paged/cli/template) do. Through the handle, a
-module field is refused with "a module field is set through its module".
-
-## mountEditor
-
-`createEditor` is a convenience over `mountEditor`, which a host can also call
-directly:
-
-```ts
-const mounted = mountEditor(element, {
-  profile: 'viewer',          // a preset id or a profile; else read from `search`
-  search: location.search,    // ?profile= / ?solo=, when no profile is given
-  actions: {},                // host actions
-  library: false,             // start the local document library (browser storage)
-  onClient: (client) => {},   // the engine client exists
-  onShell: (shell) => {},     // the shell is mounted
-});
-
-mounted.dispose();
-```
-
-The editor's own page is one such host: it mounts one editor into `#root`,
-configured by the URL (`?profile=`, `?solo=`, `?locale=`).
-
-Several editors can share a page, each with its own document, settings, keys and
-popovers: each mounts under its own root element (`[data-paged-editor]`), its
-styles are scoped to that root, and mounting leaves the page's `<html>` and
-`<body>` alone. Two limits remain: the string catalogue is one per page, so two
-editors on a page speak one language, and a modal dialog holds the page's focus
-and scroll while it is open.
+**Events.** `ready`; `change` (any document change, undo, redo or load);
+`fieldChange` with the fields; `documents`; `jobStatus` and `submission` for an
+order; `diagnostic`; `idDeprecated`, once per old id; and `engineFailure`, after
+which the host disposes the editor and creates it again. Each carries
+`job: { jobId, revision }`: drop one of an older job.
 
 ## Host actions
 
-`HostActions` are optional callbacks the host supplies. Each one but `save`
-becomes a command, so a profile can place it in a region (the header or the
-actions bar) and a feature can switch it off:
+`HostActions` are optional callbacks. Each one but `save` and `submitStatus`
+becomes a command, so a profile can place it in a region and a feature can switch
+it off:
 
 | Action | Command | Called when |
 |---|---|---|
-| `save({ bytes, name })` | — (replaces the editor's own save) | The user saves: the host receives the `.paged` bytes instead of a file write or a download. |
-| `submit()` | `paged.host.submit` | The user presses the submit button. |
+| `save({ bytes, name, … })` | — (replaces the editor's own save) | The user saves: the host receives the `.paged` bytes instead of a file write or a download. |
+| `submit(request)` | `paged.host.submit` | The customer has reviewed the design and submits it. Answer with an acknowledgement. |
+| `submitStatus(requestId)` | — | An earlier `submit` got no answer, and the customer asks what became of it. |
 | `close()` | `paged.host.close` | The user leaves the editor. |
 | `back()` | `paged.host.back` | The user goes back in the host. |
+| `restart()` | — | The engine stopped, and the user presses Restart. |
 
-A command for an action exists only when the host supplies that action.
-Placing one in a region:
+A command exists only when the host gives its action, and it shows only where a
+profile places it:
 
 ```ts
-createEditor(el, {
+import { createEditor } from '@paged-media/editor';
+
+await createEditor(element, {
   profile: {
     extends: 'template-fill',
     adjust: [{ region: 'actions-bar', op: 'set',
                items: ['paged.host.back', { kind: 'spacer' }, 'paged.host.submit'] }],
   },
-  actions: { back: () => history.back(), submit: () => sendOrder() },
+  actions: {
+    back: () => history.back(),
+    submit: async (request) => ({
+      requestId: request?.requestId ?? '',
+      accepted: true,
+      reference: await placeOrder({}),
+    }),
+  },
 });
 ```
 
-Further actions from the concept — export, upload, asset picking and resolving,
-validation — are planned.
+## Orders
+
+A customer's order is a **job**: the document, its values and a revision. The
+editor checks a proof of exactly that revision before it sends anything.
+
+1. **Give the job.** `load({ bytes, jobId, values, product })`, or the same fields
+   in the config.
+2. **Give a price, if there is one.** You format it; the editor shows it beside the
+   proof with your terms.
+3. **The customer reviews and submits.** Your `submit` receives
+   `{ jobId, requestId, proofId, quoteId, idempotencyKey, revision }`.
+4. **Answer.** `accepted: true` shows the receipt with your `reference`;
+   `accepted: false` shows your `reason`. An answer without `accepted` is reported
+   to you (`malformedAnswer`) and counts as none.
+
+```ts
+await editor.load({ bytes: templateBytes, jobId: 'cart-7/line-2' });
+editor.setQuote({
+  quoteId: 'q-250',
+  quantity: 250,
+  unit: 'cards',
+  total: '€39.00',
+  currency: 'EUR',
+  terms: 'Printed in 3 days. No returns.',
+});
+```
+
+What the customer sees follows from what you give:
+
+| You give | The form ends with |
+|---|---|
+| no `submit` | Save and Export; no review |
+| `submit`, no quote | a review, Submit, and "Submitted" with your reference |
+| `submit` and a quote | the review at your price and terms, Add to basket, and the receipt |
+
+A submission stays closed, and says why, while a required field is empty, a value
+does not fit, or the form shows a value the template refused. A new quote or a
+change to the design asks for the review again.
+
+**No answer in time.** The customer sees that the order is unconfirmed. With a
+`submitStatus` action the editor offers "Check status" and asks it before it sends
+anything again; without one it offers "Try again". Both send the same
+`idempotencyKey`: keep one order per key and none is placed twice. You can also
+answer later, with `editor.acknowledge({ requestId, accepted: true, reference })`.
+
+Before you accept a file on your server, check it against your template with
+[`paged template check`](/docs/paged/templates/filling#on-a-server): what a
+browser sends is a claim.
+
+## Your page and the editor
+
+- **Styles.** The editor's stylesheet reaches nothing outside the editor's element,
+  and your rules for buttons, inputs and headings stop at it. `!important`, and a
+  rule more specific than the editor's own, still arrive. For complete separation
+  use [the iframe](/docs/paged/embedding/iframe). While an editor is on the page,
+  the page's root takes no part in view transitions.
+- **Several editors.** Each stands in an element of its own, with its own document,
+  settings and keys. Creating a second one in the same element replaces the first,
+  which rejects with `replaced` if it was still starting. React's StrictMode does
+  that: ignore the code in your effect, and call `dispose()` in its cleanup.
+- **Focus.** A dialog of the editor holds the page's focus and scroll while it is
+  open.
 
 ## Roles
 
-The handle's `setRole` and the profile's `role` set the engine's session role:
+The handle's `setRole`, the config's `role` and a profile's `role` set the engine's
+session role:
 
 | Role | May |
 |---|---|
@@ -186,6 +307,26 @@ The handle's `setRole` and the profile's `role` set the engine's session role:
 
 The engine enforces the role for every caller, the handle included; see
 [Permissions and roles](/docs/paged/templates/permissions-and-roles).
+
+## mountEditor
+
+The lower level: an editor without a document of the host's, without field values
+and without events. Most hosts want `createEditor`.
+
+```ts
+import { mountEditor } from '@paged-media/editor';
+
+const mounted = await mountEditor(element, {
+  profile: 'solo:draw',
+  actions: { save: async ({ bytes, name }) => upload(name, bytes) },
+  permissions: { export: false },
+});
+
+mounted.dispose();
+```
+
+It takes `profile`, `actions`, `permissions`, `services`, `storage`, `assetBase` and
+`engineWasm`, with the meaning they have above.
 
 ## Related
 

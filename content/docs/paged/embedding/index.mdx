@@ -5,7 +5,7 @@ tier: intermediate
 diataxis: explanation
 status: draft
 owner: paged-docs
-reviewed: "2026-10-23"
+reviewed: "2026-12-30"
 ---
 
 **One editor, many shapes, chosen by the product that embeds it.**
@@ -18,16 +18,28 @@ offered (**features**), and who the session is (a **role**: author, editor,
 filler or viewer). Roles are enforced by the engine against the document's
 [template policy](/docs/paged/templates); profiles and features shape only the UI.
 
+```bash
+npm i @paged-media/editor react react-dom
+```
+
+<Callout type="note">
+**Which release.** npm has [`@paged-media/editor`](https://www.npmjs.com/package/@paged-media/editor)
+0.90.0. These pages describe the release after it. New there: wrong options are
+refused or told, `services`, the review with and without a price, a stylesheet
+that stays inside the editor, the language fallback with `assetBase`, and a brand
+colour that colours the whole interface.
+</Callout>
+
 ## The shapes
 
 | Shape | What the end user sees | How |
 |---|---|---|
 | **Full** | The whole editor. | the `full` preset |
 | **Focused** | One module's application: a drawing program, a word processor, a sheet. | the `solo:<name>` presets |
-| **Fill in** | A template with its open fields and a form beside it; nothing else can change. | the `template-fill` preset, role `filler` |
+| **Fill in** | A template with its open fields and a form beside it; nothing else can change. | the `template-fill` preset, or `form` with the form first |
 | **View** | The pages, with pan and zoom; nothing can change. | the `viewer` preset, role `viewer` |
 
-All four are the same application and the same document model. A preset is a
+All are the same application and the same document model. A preset is a
 named profile; a host can extend one and adjust it entry by entry.
 
 ## The three layers
@@ -50,45 +62,41 @@ another origin, [the editor in an iframe](/docs/paged/embedding/iframe) with
 ([Theming](/docs/paged/embedding/theming)) and its language
 ([Languages](/docs/paged/embedding/languages)).
 
-## What ships and what is planned
+## What a host decides
 
-Available in the editor (in `apps/editor` of the public
-[`paged-media/paged`](https://github.com/paged-media/paged) repository):
+- **The shape**: a preset or a profile of its own, single features, the role,
+  the language, the theme.
+- **The document**: bytes, a seed, or a sample publication; the values to fill
+  in; several documents where the profile allows them.
+- **What happens to the work**: `save`, `submit` and its later status, `close`,
+  `back`, `restart`. For a shop, the price (`setQuote`) and the acknowledgement:
+  see [Orders](/docs/paged/embedding/create-editor#orders).
+- **What a customer may not do**: `permissions` withholds export, opening files
+  and placing files everywhere, the engine included for the export.
+- **What it shares**: where settings are kept (`storage`), and which services of
+  the page's origin the editor may ask (`services`). It asks for none unasked.
 
-- editor profiles, the presets `full`, `solo:<name>`, `template-fill` and
-  `viewer`, and `?profile=` / `?solo=` in the editor's URL;
-- every chrome region optional, region contents as ordered lists, open mode ids,
-  and host slots (`{ kind: "host", id }`) the host renders its own component
-  into;
-- the feature store and the generated feature-id inventory;
-- the session role, the template form (module fields included), field outlines
-  on the canvas, typed refusals, and the author's
-  [Template panel](/docs/paged/templates#making-a-template) with preview as
-  filler;
-- `mountEditor` with host actions (save, submit, close, back), and the
-  `createEditor` handle over it, with `setTheme` and a `locale`;
-- the iframe page (`embed.html`) and `connectEditor`, the same handle across an
-  `<iframe>`;
-- the editor's words in a string catalogue: English, and German for the whole
-  editor and every built-in module;
-- several independent editors on one page, each under its own root, with its
-  settings kept where the host says (`storage`);
-- the npm package `@paged-media/editor`, built on `main` and not yet published;
-- template preflight and catalogues made from a template (see
-  [Templates](/docs/paged/templates)).
+## Not possible yet
 
-Planned (no dates): further host actions (export, upload, asset picking and
-resolving, validation).
+- **Plugins of your own.** An embedding page cannot load a plugin into the
+  editor. The built-in modules ship with the package, and a profile's
+  `bundles` chooses among them. What the
+  [plugin SDK](/docs/paged/plugin-sdk) is for today is on its own pages.
+- **Further host actions**: picking pictures from the host's own library, uploads
+  and the host's own validation.
+- **Two languages on one page**: the string catalogue is one per page.
 
 ## Live demos
 
 The demo gallery at [play.paged.media/demos/](https://play.paged.media/demos/)
 runs the composable editor through `createEditor` and `connectEditor`: the full
 editor, the focused module editors, a viewer, theme and language, a locked
-business card, a postcard filled from the host's own form, a custom host UI, a
-photobook, the iframe, and batch generation. Each demo is one page under
-`apps/editor/apps/canvas/demos/` in the repository. They need a browser with
-WebGPU. The [existing live demos](/docs/paged/demos) show the editor itself.
+business card, a postcard filled from the host's own form, a custom host UI with
+a price, a photobook, a price list, two editors on a page, the iframe, print
+checks and batch generation. Each demo is one page under
+`apps/editor/apps/canvas/demos/` in the
+[repository](https://github.com/paged-media/paged). The
+[existing live demos](/docs/paged/demos) show the editor itself.
 
 ## Related
 
