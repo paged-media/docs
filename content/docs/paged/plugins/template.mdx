@@ -1,30 +1,45 @@
 ---
 title: plugin-template — the starter
-description: The fork-and-go plugin starter — the SDK tutorial as a runnable repo that consumes only the published @paged-media packages.
+description: The starting point for a plugin of your own, written by paged-plugin init — a manifest, a bundle, a test, and one dependency from npm.
 tier: beginner
 diataxis: explanation
 status: draft
 owner: paged-docs
 describes: [plugin-platform]
-reviewed: "2026-10-12"
+reviewed: "2026-12-30"
 ---
 
-**In short:** `plugin-template` is the shortest path to a working plugin — a
-runnable starter that consumes **only** the published `@paged-media` packages (no
-workspace links). It's the living proof that the [Plugin SDK](/docs/paged/plugin-sdk)
-works from a clean checkout.
+**In short:** a plugin starts from a small package with a manifest, one
+`activate()` and a test. `paged-plugin init` writes it for you, against the
+published [Plugin SDK](/docs/paged/plugin-sdk):
+
+```bash
+npx -p @paged-media/plugin-sdk paged-plugin init my-plugin
+```
+
+`plugin-template` is our own copy of that starting point. Its repository is not
+public. We keep it to prove from a clean checkout that the SDK on npm installs,
+type-checks, tests and validates.
 
 ## What it gives you
 
-- A minimal manifest + `activate()` skeleton that loads in the editor.
-- One dependency, `@paged-media/plugin-sdk` from npm (`latest`): a peer at run
-  time, a dev dependency for its types (`@paged-media/plugin-sdk/api`), tests and
-  the `paged-plugin` bin, with a standing CI lane that proves the clean-checkout
-  build. `npx -p @paged-media/plugin-sdk paged-plugin init my-plugin` writes the
-  same starting point.
+- A minimal manifest and an `activate()` that registers one command.
+- A test that activates the bundle against the SDK's fake editor, disposes it, and
+  checks that nothing stays behind.
+- One dependency, `@paged-media/plugin-sdk` from npm: a peer at run time, a dev
+  dependency for its types (`@paged-media/plugin-sdk/api`), the tests and the
+  `paged-plugin` bin. `@types/react` comes with it, because the contract's types
+  name React's.
 
-Follow **[Build a plugin](/docs/paged/plugin-sdk/build-a-plugin)** to go from
-this template to a shipped bundle.
+## What it does not do
+
+The bundle does not run in the editor. The editor loads its built-in modules
+only, also when it is [embedded in another page](/docs/paged/embedding), because
+nothing isolates a plugin from that page yet. It runs in your tests, and on files
+with `paged-node`.
+
+Follow **[Build a plugin](/docs/paged/plugin-sdk/build-a-plugin)** to go on from
+here.
 
 ## Recent activity
 
