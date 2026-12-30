@@ -5,7 +5,7 @@ tier: intermediate
 diataxis: how-to
 status: draft
 owner: paged-docs
-reviewed: "2026-10-23"
+reviewed: "2026-12-30"
 ---
 
 **Three ways to fill the same template: in the editor, embedded, on a server.**
@@ -39,8 +39,8 @@ starts a filler session with:
 - **A short tool rail** — select, type, hand, zoom — and Undo, Redo and Save in
   the header. A filler can also type straight into a text field on the canvas
   with the type tool.
-- No menu bar, context toolbar, panel rail, mode bar, command palette or canvas
-  context menu.
+- No menus, control bar, panels, command search, context menu, inventory of design
+  tools or settings.
 
 Text and visibility values from the form are one undo step each and checked like
 any edit; a replaced picture keeps the frame's previous fit.
@@ -60,14 +60,28 @@ the engine changes nothing and nothing is selectable.
 ## Embedded
 
 ```ts
-const editor = await createEditor(el, {
-  profile: 'template-fill',
-  document: { bytes: templateBytes },
-  actions: { submit: async () => send(await editor.save()) },
-});
+import { createEditor } from '@paged-media/editor';
 
-await editor.setFieldValues({ headline: 'Grand opening', showBadge: true });
+const editor = await createEditor(element, {
+  profile: {
+    extends: 'template-fill',
+    regions: { 'actions-bar': { items: ['paged.host.submit'] } },
+  },
+  document: { bytes: templateBytes },
+  values: { headline: 'Grand opening', showBadge: true },
+  actions: {
+    submit: async (request) => ({
+      requestId: request?.requestId ?? '',
+      accepted: true,
+      reference: await placeOrder({ document: await editor.save() }),
+    }),
+  },
+});
 ```
+
+The customer reviews the finished design before `submit` is called, and sees the
+`reference` you answer. With a price from the host the review becomes a basket:
+[Orders](/docs/paged/embedding/create-editor#orders).
 
 See [mountEditor and createEditor](/docs/paged/embedding/create-editor), or
 [the editor in an iframe](/docs/paged/embedding/iframe) for a host on another

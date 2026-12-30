@@ -5,7 +5,7 @@ tier: pro
 diataxis: reference
 status: draft
 owner: paged-docs
-reviewed: "2026-10-23"
+reviewed: "2026-12-30"
 ---
 
 **The same handle, across a frame boundary.**
@@ -14,18 +14,10 @@ reviewed: "2026-10-23"
 the editor in an `<iframe>` and waits for its host. On the host page,
 `connectEditor(iframe, config)` resolves to the same handle
 [`createEditor`](/docs/paged/embedding/create-editor) gives, every method
-answering a promise. The editor's host actions (save, submit, close, back) become
+answering a promise. The editor's host actions (save, submit, close, …) become
 calls from the frame back to the host page. The host page must be
 cross-origin isolated, and only origins listed when the editor is deployed may
 frame it and drive it.
-
-<Callout type="warn">
-**A package with the next release.** `connectEditor` is
-`@paged-media/editor/iframe` on `main` (no React needed on the host page); until
-the package is published it lives in
-`apps/editor/apps/canvas/src/embed/connect.ts` of
-[`paged-media/paged`](https://github.com/paged-media/paged).
-</Callout>
 
 ## The host page
 
@@ -35,7 +27,7 @@ the package is published it lives in
 ```
 
 ```ts
-import { connectEditor } from './embed/connect';   // the host's copy
+import { connectEditor } from '@paged-media/editor/iframe';   // no React, no engine
 
 const iframe = document.getElementById('editor') as HTMLIFrameElement;
 const editor = await connectEditor(iframe, {
@@ -46,8 +38,13 @@ const editor = await connectEditor(iframe, {
   locale: 'de',
   actions: {
     save: async ({ bytes, name }) => upload(name, bytes),
-    submit: async () => finish(await editor.getFieldValues()),
+    submit: async (request) => ({
+      requestId: request?.requestId ?? '',
+      accepted: true,
+      reference: await placeOrder(await editor.getFieldValues()),
+    }),
   },
+  onDiagnostic: (d) => console.warn(d.message),
 });
 
 await editor.load({ bytes: templateBytes, name: 'card.paged' });
@@ -56,30 +53,48 @@ await editor.setFieldValues({ name: 'Mary Example' });
 editor.on((e) => { if (e.type === 'fieldChange') renderSummary(e.fields); });
 ```
 
+The host page may connect before or after the frame has loaded. The editor in the
+frame comes from its own deployment, so it can be another release than the package
+on the host page.
+
 ### `ConnectConfig`
 
 Everything of `createEditor`'s [config](/docs/paged/embedding/create-editor#editorconfig)
-that is data — `profile`, `role`, `document`, `seed`, `sample`, `values`, `locale`, `messages`,
-`assetBase` — plus:
+that is data, plus:
 
 | Field | Meaning |
 |---|---|
-| `actions` | The host actions, as functions on the host page. The frame learns only their names; when the user saves or presses submit, the frame asks the host page, which runs the function and answers. |
-| `origin` | The frame's origin; by default the origin of the iframe's `src`. |
+| `actions` | The host actions, as functions on the host page. The frame learns only their names; when the user saves or submits, the frame asks the host page, which runs the function and answers. |
+| `onDiagnostic` | Hears what the bridge refused and what the editor reports to its integrator, from the start: an unknown option or a missing action is told before `connectEditor` resolves. |
+| `origin` | The frame's origin, or any address on it; by default that of the iframe's `src`. |
 | `timeout` | How long to wait for the frame to become ready, in milliseconds (default 60 000). |
+| `transferBuffers` | `true` moves the bytes you pass into the frame instead of copying them: your arrays are empty afterwards. |
+
+`storage` is `'memory'`, `'local'` or `'none'`: a store of the host's own has
+functions, which a frame cannot be handed (`invalidConfig`). `engineWasm` does not
+exist here.
+
+A configuration the editor refuses rejects at once with the same codes and problems
+as [`createEditor`](/docs/paged/embedding/create-editor#options-are-checked).
 
 ### The remote handle
 
-Over the frame, the handle has the methods whose arguments and answers are data:
-`load`, `newDocument`, `save`, `exportPdf`, `fields`, `getFieldValues`,
-`setFieldValues`, `setRole` and `setTheme`, each returning a promise, and `on`
-and `dispose`. The members that are live objects in the frame — `features`,
-`hostSlot` and `client` — are not reachable from the host page. Bytes (a
-document, a saved `.paged`, a PDF) travel as transferred `ArrayBuffer`s, not
-copies.
+Over the frame, the handle has every method whose arguments and answers are data:
+documents, fields, the role, the theme and everything about orders, each returning a
+promise, and `on` and `dispose`. The members that are live objects in the frame
+(`features`, `hostSlot`) are not reachable; use the profile's `features` instead.
+It adds:
 
-`dispose()` stops listening and rejects pending calls; removing the iframe
-releases the editor.
+| Member | What it does |
+|---|---|
+| `onDiagnostic(listener)` | As the option above, for a listener added later. |
+| `report()` | The set-up the frame reported when it became ready: isolation, engine, profile, role, storage, your actions, and what needs your attention. |
+| `job()` | The job and revision of the latest answer or event. |
+
+Bytes you pass (a document) are copied into the frame, unless `transferBuffers`
+moves them; bytes the editor answers (a saved `.paged`, a PDF) are moved to you.
+`dispose()` stops listening and rejects pending calls; removing the iframe releases
+the editor.
 
 ## Cross-origin isolation
 
@@ -122,11 +137,13 @@ The bridge is plain `postMessage`; `connectEditor` speaks it for you.
 
 | Message | Direction | Meaning |
 |---|---|---|
+| `paged:hello` | host → frame | Is anybody there? A frame that loaded before the host listened answers `paged:loaded` again. |
 | `paged:loaded` | frame → host | The frame listens; the host may initialise it. |
 | `paged:init` | host → frame | The config, with the names of the host's actions. |
-| `paged:ready` / `paged:failed` | frame → host | The editor is up, or why it is not. |
+| `paged:ready` / `paged:failed` | frame → host | The editor is up, or why it is not: the error's code, message and problems. |
+| `paged:report`, `paged:diagnostic` | frame → host | How the editor is set up, and what is wrong with it. |
 | `paged:call` / `paged:reply` | host → frame → host | A handle method and its answer, by call id. |
-| `paged:event` | frame → host | A handle event (`ready`, `change`, `fieldChange`). |
+| `paged:event` | frame → host | An event of the handle, with its job and revision. |
 | `paged:action` / `paged:action-reply` | frame → host → frame | A host action the frame needs (save carries the bytes). |
 
 In development and demo builds of the editor, the handle `connectEditor`

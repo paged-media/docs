@@ -6,7 +6,7 @@ diataxis: explanation
 status: published
 owner: paged-docs
 describes: [round-tripping, package-anatomy, data, scripting]
-reviewed: "2026-11-21"
+reviewed: "2026-12-30"
 ---
 
 **How does Paged compare to Adobe InDesign?**
@@ -46,7 +46,8 @@ form, not just an export.
 InDesign has a mature SDK and a scripting model (ExtendScript/UXP), but the SDK is
 closed and access is paid. Paged's [plugin SDK](/docs/paged/plugin-sdk) and
 [`paged.*` scripting](/docs/paged/scripting) are open and public — the same
-surface its own first-party plugins use.
+surface its own first-party plugins use. The editor loads only those for now; a
+plugin of your own runs in its tests and on the command line.
 
 ## Automation-native
 
@@ -60,7 +61,8 @@ Be clear-eyed: InDesign's automation ecosystem is far more mature today. Paged's
 data bindings and batch plans ship; Data Merge from `<<field>>` templates (one
 document, or one per record or group of records, from the command line), record
 flow, transforms over the data, picture columns and checks of the placed content
-before print are experimental.
+before print are experimental. A person's sign-off before a run is published is on
+`main`, for the release after 0.90.0.
 
 ## Migrating from InDesign
 

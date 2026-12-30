@@ -1,16 +1,22 @@
 ---
 title: Building a drawing tool
-description: How to ship a canvas tool from a plugin — the GestureHandler contract, the gesture kit's page-anchored drag helpers, preview publishing, and committing one undoable mutation. The pattern behind Paged's own pen tool.
+description: How to write a canvas tool in a plugin — the GestureHandler contract, page-anchored drags, previews, one undoable commit, and tests without a browser.
 tier: pro
 diataxis: how-to
 status: published
 owner: paged-docs
+reviewed: "2026-12-30"
 ---
 
-**This is the pattern Paged's own pen tool ships with.** A drawing tool is
-three parts: a *state machine* (pure logic, host-free, unit-tested), a thin
-*gesture handler* (the host glue), and a *tool contribution* (the rail entry +
-shortcut). The SDK's gesture kit carries the bookkeeping every tool repeats.
+**A drawing tool is three parts:** a *state machine* (pure logic, host-free,
+unit-tested), a thin *gesture handler* (the host glue), and a *tool contribution*
+(the rail entry and shortcut). The SDK's gesture kit carries the bookkeeping
+every tool repeats, and drives your tool in tests. paged.draw registers its tools
+this way.
+
+The editor loads its built-in modules only, so today you see your own tool work
+in a test, not in the tool rail. See
+[what you can do today](/docs/paged/plugin-sdk#what-you-can-do-with-it-today).
 
 ## The GestureHandler contract
 
@@ -19,107 +25,202 @@ returns and feeds it pointer events that are already page-resolved and
 camera-inverted — handlers never touch camera math:
 
 ```ts
+import type {
+  CanvasPointerEvent,
+  CursorSpec,
+  DeactivateReason,
+  PagedEditor,
+} from "@paged-media/plugin-sdk/api";
+
 interface GestureHandler {
-  onActivate(paged): void;            // tool became active
-  onDeactivate(reason): void;         // "switch" = commit/cancel; "suspend" = keep in-flight state
+  onActivate(paged: PagedEditor): void; // the tool was taken
+  onDeactivate(reason: DeactivateReason): void; // "switch": commit or cancel; "suspend": keep the state
   onPointerDown(e: CanvasPointerEvent): void;
-  onPointerMove(e): void;             // drag AND hover moves
-  onPointerUp(e): void;
-  onKey?(e: KeyboardEvent): void;     // e.g. Enter commits, Escape cancels
-  cursorAt?(e): CursorSpec | undefined;
+  onPointerMove(e: CanvasPointerEvent): void; // drags and hovers
+  onPointerUp(e: CanvasPointerEvent): void;
+  onKey?(e: KeyboardEvent): void; // e.g. Enter commits, Escape cancels
+  cursorAt?(e: CanvasPointerEvent): CursorSpec | undefined;
 }
 ```
 
 `CanvasPointerEvent` carries `pageId`, `pagePoint` (page-local pt),
-`docPoint`, a modifier snapshot, `maxDelta` (for click-vs-drag decisions), and
-the button. The invariant to respect: **render previews imperatively, mutate
-only through the document door** — never reach into model state.
+`docPoint`, a modifier snapshot, `maxDelta` (for click-vs-drag decisions), the
+button, and a pen's pressure and tilt. `hints` and `modifierHints`, both optional,
+tell the person which keys help at this moment. The invariant to respect:
+**render previews imperatively, write only through the document door.**
 
 ## The gesture kit
 
-```ts
-import {
-  beginPageDrag, endLocalFor, pxToPt,
-  commitAndSelect, CLICK_DRAG_THRESHOLD_PX,
-} from "@paged-media/plugin-sdk";
-```
+Exported from `@paged-media/plugin-sdk`:
 
 | Helper | What it does |
 |---|---|
-| `beginPageDrag(e)` | Anchors a drag to the page under pointer-down. Returns `null` on the pasteboard or non-primary buttons. |
+| `beginPageDrag(e)` | Anchors a drag to the page under pointer-down. Returns `null` on the pasteboard or for another button than the primary one. |
 | `endLocalFor(drag, e)` | Resolves *any* later event into the **start** page's local space — correct even when the pointer releases over another page. |
 | `pxToPt(scale, px)` | Screen px → document pt, so tolerances stay screen-constant at every zoom. |
-| `commitAndSelect(paged, mutation, label)` | Fires the mutation, warns on rejection, and selects the created element so it immediately carries selection chrome — the post-insert flow users expect. |
 | `CLICK_DRAG_THRESHOLD_PX` | The shared click-vs-drag boundary (4 px). |
+| `commitAndSelect(paged, mutation, label)` | Fires the mutation, warns on rejection, and selects the created element. It writes through the raw editor handle of `onActivate`, past the capability check; `host.document.mutate` and `host.selection.set` do the same inside the contract. |
 
 ## A minimal tool, end to end
 
-A click-to-place-marker tool — the full shape of the pattern without the pen's
-modifier matrix:
+Drag to place a marker the size of the drag, with a preview, one undo step, and
+Escape to cancel. `src/marker.ts`:
 
 ```ts
-import type { GestureHandler, PagedEditor } from "@paged-media/plugin-sdk/api";
-import { beginPageDrag, commitAndSelect } from "@paged-media/plugin-sdk";
+import { beginPageDrag, endLocalFor, type PageDrag } from "@paged-media/plugin-sdk";
+import type { BundleHost, CanvasPointerEvent, GestureHandler } from "@paged-media/plugin-sdk/api";
 
-function createMarkerHandler(): GestureHandler {
-  let paged: PagedEditor | null = null;
+type Bounds = [top: number, left: number, bottom: number, right: number];
+
+export function createMarkerHandler(host: BundleHost): GestureHandler {
+  let drag: PageDrag | null = null;
+
+  const boundsAt = (from: PageDrag, e: CanvasPointerEvent): Bounds => {
+    const [x0, y0] = from.startLocal;
+    const [x1, y1] = endLocalFor(from, e);
+    return [Math.min(y0, y1), Math.min(x0, x1), Math.max(y0, y1), Math.max(x0, x1)];
+  };
+  const stop = () => {
+    drag = null;
+    host.overlay.setToolPreview(null);
+  };
+
   return {
-    onActivate(p) { paged = p; },
-    onDeactivate() {},
-    onPointerDown() {},
-    onPointerMove() {},
+    onActivate() {},
+    onDeactivate: stop,
+    onPointerDown(e) {
+      drag = beginPageDrag(e); // null on the pasteboard
+    },
+    onPointerMove(e) {
+      if (!drag) return; // a hover
+      host.overlay.setToolPreview({ pageId: drag.pageId, rect: boundsAt(drag, e) });
+    },
     onPointerUp(e) {
-      if (!paged) return;
-      const page = beginPageDrag(e);   // null on pasteboard
-      if (!page) return;
-      const [x, y] = page.startLocal;
-      void commitAndSelect(paged, {
-        op: "insertFrame",
-        args: { pageId: page.pageId, bounds: [y - 4, x - 4, y + 4, x + 4] },
-      }, "insertFrame");
+      if (!drag) return;
+      const { pageId } = drag;
+      const bounds = boundsAt(drag, e);
+      stop();
+      void place(host, pageId, bounds);
+    },
+    onKey(e) {
+      if (e.key === "Escape") stop();
     },
   };
+}
+
+async function place(host: BundleHost, pageId: string, bounds: Bounds): Promise<void> {
+  const out = await host.document.mutate({ op: "insertFrame", args: { pageId, bounds } });
+  if (!out.applied) host.log.warn("The marker was not placed.", out.error);
+  else if (out.createdId) await host.selection.set([out.createdId]);
 }
 ```
 
 For anything stateful — a pen placing anchors across many clicks, a freehand
 stroke — keep the logic in a **host-free state machine** (events in, snapshots
 and a final commit out) and let the handler be glue. The machine is
-unit-testable without a browser, and it is the part that survives unchanged
-when tool handlers move behind the isolate boundary, where pointer events
-stream as messages.
-
-## Previews
-
-Publish the in-progress gesture through the overlay surface; clear it on
-commit, cancel, and deactivate:
-
-```ts
-host.overlay.setToolPreview({ pageId, points, close: false });
-// …
-host.overlay.setToolPreview(null);
-```
+unit-testable on its own, and it is the part that would survive unchanged if tool
+handlers ever ran behind an isolation boundary.
 
 ## Registering the tool
 
-`contributeTool` registers the rail entry; the **host derives** the activation
-command (`paged.tool.activate.<id>`) and the text-suppressed keyboard shortcut
-from the registry for every registration path — typing "m" in a story never
-switches tools, and you write none of that wiring:
+`contributeTool(host, tool)` registers the rail entry; it is
+`host.contribute.tool` as a function. The **host derives** the activation command
+(`paged.tool.activate.<id>`) and the text-suppressed keyboard shortcut — typing
+"w" in a story never switches tools, and you write none of that wiring:
 
 ```ts
-import { contributeTool } from "@paged-media/plugin-sdk";
+import { contributeTool, defineBundle } from "@paged-media/plugin-sdk";
 
-contributeTool(host, {
-  id: "com.example.marker.tool.place",
-  title: "Marker",
-  icon: "tool-pen",
-  shortcut: "m",
-  group: "marker",          // one rail slot; shared group = shared flyout
-  section: "drawType",
-  isGroupDefault: true,
-  cursor: { kind: "css", token: "crosshair" },
-  gesture: createMarkerHandler,
+import { createMarkerHandler } from "./marker.ts";
+
+export const markerBundle = defineBundle({
+  manifest: {
+    id: "com.example.marker",
+    name: "Marker",
+    version: "0.1.0",
+    apiVersion: "^0.2",
+    capabilities: {
+      document: { write: "broad" },
+      rendering: ["overlay"],
+    },
+    contributes: { tools: ["com.example.marker.tool.place"] },
+  },
+  activate(host) {
+    contributeTool(host, {
+      id: "com.example.marker.tool.place",
+      title: "Marker",
+      icon: "tool-pen",
+      shortcut: "w",
+      group: "marker", // one rail slot; a shared group is a shared flyout
+      section: "drawType",
+      isGroupDefault: true,
+      cursor: { kind: "css", token: "crosshair" },
+      gesture: () => createMarkerHandler(host),
+    });
+    return { dispose() {} };
+  },
+});
+```
+
+What it needs from the manifest: the tool's id under `contributes.tools`,
+`rendering` with `"overlay"` for the preview, and `document.write` for the commit
+and the selection. A missing entry is refused by name, at the registration or at
+the call. The tool's own `shortcut` needs no `keybindings` entry.
+
+`id`, `title`, `icon`, `group` and `section` are required. The section is one of
+`"selection"`, `"drawType"`, `"transform"` and `"modNav"`.
+
+## Testing the tool
+
+`gestures(fake)` presses, drags and types on the fake editor, through the same
+handler the host would mount. `expectOneCommit` and `expectNoCommit` check the two
+promises every tool makes: one gesture is one commit, and a cancelled gesture is
+none.
+
+```ts
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import {
+  createFakeEditor,
+  expectNoCommit,
+  expectOneCommit,
+  gestures,
+  loadBundle,
+  mapBacking,
+  silentConsole,
+} from "@paged-media/plugin-sdk";
+
+import { markerBundle } from "../src/index.ts";
+
+const TOOL = "com.example.marker.tool.place";
+
+function load() {
+  const fake = createFakeEditor();
+  const loaded = loadBundle(() => fake.editor, markerBundle, {
+    console: silentConsole,
+    storage: mapBacking(),
+  });
+  assert.equal(loaded.active, true);
+  return fake;
+}
+
+test("a drag places one marker", async () => {
+  const fake = load();
+  await gestures(fake).tool(TOOL).drag({ from: [20, 30], to: [120, 80] }).settle();
+  expectOneCommit(fake);
+  assert.deepEqual(fake.mutations()[0], {
+    op: "insertFrame",
+    args: { pageId: "page-1", bounds: [30, 20, 80, 120] },
+  });
+  assert.equal(fake.currentPreview(), null);
+});
+
+test("Escape places nothing", async () => {
+  const fake = load();
+  await gestures(fake).tool(TOOL).down([20, 30]).move([120, 80]).cancel().up([120, 80]).settle();
+  expectNoCommit(fake);
+  assert.equal(fake.currentPreview(), null);
 });
 ```
 
@@ -128,8 +229,7 @@ contributeTool(host, {
 1. Logic in a pure machine; handler is glue. Unit-test the machine.
 2. Anchor every drag with `beginPageDrag`; resolve with `endLocalFor`.
 3. Convert every screen tolerance with `pxToPt`.
-4. Preview via `setToolPreview`; always clear it.
+4. Preview via `setToolPreview`; clear it on commit, cancel and deactivate.
 5. Commit **one** mutation (use `batch` for multi-op edits — one undo step).
-6. Register with `contributeTool`.
-7. E2E-test through the real viewport: activate from the rail, drive the
-   mouse, assert on the document, undo, assert again.
+6. Register with `contributeTool`, and declare the tool, the overlay and the write.
+7. Test a drag, a cancel and a tool switch with `gestures`.

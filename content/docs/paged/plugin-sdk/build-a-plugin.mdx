@@ -1,48 +1,134 @@
 ---
 title: Build a plugin
-description: Fork the template, declare a manifest, implement activate(), and ship — the shortest path from zero to a working paged plugin against the published packages.
+description: The working loop for a Paged plugin — scaffold, declare, implement, validate, test on the real engine, and run it on files with paged-node.
 tier: intermediate
 diataxis: tutorial
 status: draft
 owner: paged-docs
+reviewed: "2026-12-30"
 ---
 
-**In short:** start from **`plugin-template`** — a runnable starter that consumes
-only the published `@paged-media` packages (no workspace links). Declare a
-manifest, implement `activate(host)`, validate, and load.
+**In short:** scaffold a bundle with `paged-plugin init`, declare a manifest,
+implement `activate(host)`, validate, test, and run it on files from the command
+line. All of it works with the two packages on npm, `@paged-media/plugin-sdk` and
+`@paged-media/paged`. If this is your first bundle, start with
+[Your first plugin](/docs/paged/plugin-sdk/your-first-plugin).
 
-## 1. Fork the template
+<Callout type="warn">
+**You cannot load your bundle into the editor yet.** The editor loads its
+built-in modules only, on its own and [embedded](/docs/paged/embedding). A bundle
+runs with full access to the page it is loaded into, and nothing isolates it.
+What you build here runs in tests and on the command line.
+</Callout>
 
-The template is a clean-checkout proof: it builds against the published canaries
-with nothing else wired. Clone it, install, and you have a bundle that activates
-in the editor.
+## 1. Scaffold
+
+```bash
+npx -p @paged-media/plugin-sdk paged-plugin init my-plugin
+cd my-plugin && npm install
+npm test
+```
+
+You get a manifest, a bundle with one command, a test that activates and disposes
+it, and a `tsconfig.json`. `@paged-media/plugin-sdk` is a peer dependency, with a
+dev dependency for your own tests and types.
 
 ## 2. Declare the manifest
 
-Give the bundle an id (reverse-DNS, e.g. `media.example.hello`), an `apiVersion`,
+Give the bundle an id (reverse-DNS, e.g. `com.example.hello`), an `apiVersion`,
 and the [capabilities](/docs/paged/plugin-sdk/capabilities) and
-[contributions](/docs/paged/plugin-sdk/contributions) it needs. Request the
-least you can — the host grants only what you declare.
+[contributions](/docs/paged/plugin-sdk/contributions) it needs. Request the least
+you can: the host refuses what you did not declare, so the manifest says what the
+bundle touches.
 
 ## 3. Implement `activate(host)`
 
-The host handle (typed by `@paged-media/plugin-sdk/api`) is the typed surface for everything
-your manifest authorized: read/edit the document, register a panel or tool,
-publish or consume data, render to a scene layer. Editing the document uses the
-same mutation channel the [scripting layer](/docs/paged/scripting) drives.
+The host handle (typed by `@paged-media/plugin-sdk/api`) is the surface for
+everything your manifest declares: read and edit the document, register a command
+or a tool, publish or consume data, draw into a frame. Editing the document uses
+the same mutation channel the [scripting layer](/docs/paged/scripting) drives.
+[The BundleHost](/docs/paged/plugin-sdk/the-bundle-host) lists its members.
 
-## 4. Validate and load
+## 4. Validate
 
 ```bash
-paged-plugin validate manifest.json
+npx paged-plugin validate src/manifest.json
 ```
 
-The CLI checks the manifest against the schema before the host ever sees it. A
-manifest that requests an unknown capability or malformed contribution fails
-here.
+The CLI checks the manifest against the schema before a host ever sees it. An
+unknown capability, a malformed contribution or an id outside your namespace
+fails here. A command without declared arguments gets a warning: people can run
+it, scripts and the command line cannot.
+
+## 5. Test it
+
+**Against the fake editor.** `createFakeEditor` records every registration, write
+and preview. It needs no engine and suits commands, tools and teardown.
+[Your first plugin](/docs/paged/plugin-sdk/your-first-plugin) has the test,
+[Building a drawing tool](/docs/paged/plugin-sdk/the-gesture-kit#testing-the-tool)
+shows how to drive a tool.
+
+**On the real engine.** `createHeadlessHost` activates your bundle over Paged's
+engine, in Node, with a real document behind `host.document`. It takes the engine
+from `@paged-media/paged`, so install that as a dev dependency:
+
+```bash
+npm install -D @paged-media/paged
+```
+
+```ts
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { createHeadlessHost } from "@paged-media/plugin-sdk";
+
+import { bundle } from "../src/index.ts";
+
+test("the command runs on a real document", async () => {
+  const headless = await createHeadlessHost();
+  await headless.newBlank(595, 842);
+  headless.loadBundle(bundle);
+
+  const answer = await headless.host.objects.invoke(
+    "com.example.my-plugin.command.hello",
+    {},
+  );
+  assert.equal(answer, "hello from com.example.my-plugin: 1 pages");
+
+  headless.dispose();
+});
+```
+
+`headless.contributions` lists what the bundle registered, and `headless.load(bytes)`
+opens a `.paged` or `.idml` file.
+
+## 6. Run it on files
+
+`paged-node`, in the same `@paged-media/paged`, loads the bundles you name:
+
+```bash
+npx paged-node commands --plugins ./src/index.ts
+npx paged-node invoke brochure.idml com.example.my-plugin.command.hello '{}' \
+  --plugins ./src/index.ts -o changed.paged
+```
+
+Name the module's file, or an installed package. What a bundle offers there:
+
+| Contribution | On the command line |
+|---|---|
+| typed commands (`contribute.objectModel`) | `commands` lists them, `invoke` runs them |
+| object kinds (`contribute.objectModel`) | `get`, `set`, `query` and `schema` by address |
+| importers | a file with the importer's extension opens like a document |
+| exporters | `export --format <extension>` writes the file |
+| tools, panels, menus, overlays, shortcuts | registered, but there is no screen to show them on |
+
+Node 24 runs the TypeScript source as it is; for an older one build to
+JavaScript first. [`paged-node --help`](/docs/paged/cli) lists the verbs.
 
 ## Learn from the real ones
 
-The five first-party plugins are the worked examples — see
+The built-in modules are the worked examples — see
 [the plugins overview](/docs/paged/plugins) for what each one does and how it
-uses the contract.
+uses the contract. If your plugin belongs among them, open a pull request:
+[CONTRIBUTING.md](https://github.com/paged-media/paged/blob/main/CONTRIBUTING.md)
+says how.

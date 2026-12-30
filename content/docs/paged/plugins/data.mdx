@@ -6,7 +6,7 @@ diataxis: explanation
 status: draft
 owner: paged-docs
 describes: [data]
-reviewed: "2026-11-21"
+reviewed: "2026-12-30"
 ---
 
 **In short:** `paged.data` turns data into pages — a binding-expression DSL, a
@@ -26,20 +26,20 @@ other plugins (e.g. [paged.sheet](/docs/paged/plugins/sheets)) consume.
 - A data-provider contract: register as a provider and publish a record set
   without knowing its consumers; governed extracts with column metadata.
 - InDesign Data Merge: `<<field>>` templates are planned (shipped) and merged into
-  one document or one per record by `paged merge` in the Node command line with
-  this module installed
-  (experimental); see [Coming from Adobe InDesign Server](/docs/paged/use-cases/indesign-server).
+  one document (experimental), in the editor and by the published command's
+  `paged data merge`, which needs no module; one document per record is
+  `paged-node generate`; see [Coming from Adobe InDesign Server](/docs/paged/use-cases/indesign-server).
 - Typed commands for everything the command line's data verbs do — importing a
   source, previewing a query, defining bindings (expression property bindings
   included), applying, merging and planning a batch — plus read-only checks of
-  an expression, a refresh's changes and a record flow; `paged generate` writes
+  an expression, a refresh's changes and a record flow; `paged-node generate` writes
   one document per record or per group from them
   ([paged.data commands](/docs/paged/commands/data)).
 - Sources read in Rust into the store: CSV and TSV (the delimiter sniffed, each
   column typed — integer, decimal, real, boolean, date, timestamp, else text — and
   the file also kept as written for Data Merge), JSON, Parquet and XLSX. A query is
   SQLite's dialect: one guarded, read-only statement over the document's tables.
-- New on `main`, experimental:
+- In 0.90.0, experimental:
   - **Transforms** — JavaScript functions over tables, saved with the document and
     run in a sandboxed interpreter after the sources and before the queries; their
     rows are a derived, read-only table that queries and bindings read.
@@ -57,9 +57,22 @@ other plugins (e.g. [paged.sheet](/docs/paged/plugins/sheets)) consume.
     read the document's tables and records through it, and write rows of an
     imported table; [paged.sheet](/docs/paged/plugins/sheets) edits a table this
     way.
-- In development: export as a Data Merge template, the SQL query panel, row diffs
-  and sync review, and binding any object property to data (the universal binding
-  round).
+  - **Binding any object property** to an expression, the SQL query panel, a
+    review of the rows and bindings a refresh changes, and export as a Data Merge
+    template.
+- New on `main`, for the release after 0.90.0, experimental:
+  - **The Data workspace** — one panel with six steps: connect source, choose
+    records, bind fields, preview variants, validate, publish.
+  - **Repeat with data** — a group of page items repeated once per record, each copy
+    as tall as its own content.
+  - **Kept texts** — a text edited on the page stays with its record, and a refresh
+    is reviewed before it replaces anything.
+  - **The sign-off** — a person approves the publication: the engine checks what the
+    document asks for first, and refuses with the reasons. `paged data publish
+    --approved` then writes a run only when its pages match what was signed off.
+- Not there yet: repeating a page or a group whose text holds a table, a footnote
+  or another text frame, and a batch that makes one document per record from inside
+  the editor.
 
 ## How it's built
 

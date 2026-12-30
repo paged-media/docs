@@ -6,7 +6,7 @@ diataxis: explanation
 status: published
 owner: paged-docs
 describes: [round-tripping, scripting, plugin-platform]
-reviewed: "2026-10-20"
+reviewed: "2026-12-30"
 ---
 
 **How does Paged compare to Affinity Publisher (by Canva)?**
@@ -50,7 +50,8 @@ Affinity added in-app scripting in its September 2026 update, but it has no
 third-party plugin platform — beyond scripts, you get the features the vendor
 ships. Paged exposes a sandboxed [`paged.*` scripting
 layer](/docs/paged/scripting) and a [plugin SDK](/docs/paged/plugin-sdk), so the
-tool is programmable and extensible rather than fixed.
+tool is programmable and extensible rather than fixed. The editor loads only its
+built-in plugins for now; one of your own runs in its tests and on the command line.
 
 ## Automation-native
 
@@ -77,7 +78,8 @@ natively.
 
 **Does Affinity support scripting or plugins?**
 Scripting, yes: in-app scripting arrived with the September 2026 update. Plugins,
-no: there is no third-party plugin platform. Paged has both.
+no: there is no third-party plugin platform. Paged has scripting and a public plugin
+SDK; its editor loads only the built-in plugins for now.
 
 **Is Affinity open source?**
 No. Affinity is free to use but proprietary and vendor-governed (Canva). Paged

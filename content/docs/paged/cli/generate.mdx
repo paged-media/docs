@@ -6,34 +6,35 @@ diataxis: reference
 status: draft
 owner: paged-docs
 describes: [data]
-reviewed: "2026-11-21"
+reviewed: "2026-12-30"
 ---
 
 **A batch: one finished file per record, or per group of records.**
 
-**In short:** `paged generate <template> --data <file> --out <dir>` is the batch
-verb of the Node command line (`paged-node` in a checkout, `paged` from
-[npm](/docs/paged/cli/npm)). paged.data's `planBatch` splits the records into
-units — one per record, or one per group of records that share the `--by`
-values — and each unit is a Data Merge of the template: merged, written to
-`--out`, and undone, so the next unit starts from the template again. It is on
-`main` and ships with the next release.
+**In short:** `paged-node generate <template> --data <file> --out <dir>` is the
+batch verb of the Node command line, `paged-node` (the native `paged` has no
+`generate`). paged.data's `planBatch` splits the records into units — one per
+record, or one per group of records that share the `--by` values — and each unit
+is a Data Merge of the template: merged, written to `--out`, and undone, so the
+next unit starts from the template again. To merge all records into one document,
+`paged data merge` from [npm](/docs/paged/cli/npm) is enough.
 
 `generate` needs the [paged.data](/docs/paged/plugins/data) module, whose
 engine reads the records into its SQL store. The built-in modules are not
-published on npm, so the npm `paged` reports that paged.data is not loaded; in a
-checkout of [`paged-media/paged`](https://github.com/paged-media/paged), build
-the module's engine (`moon run data:wasm`) and run `paged-node` from
-`apps/cli` with `--plugins=@paged-media/data`, as the
-[worked example](/docs/paged/use-cases/indesign-server#worked-example-a-template-and-a-csv-to-pdfx-4)
-does for `merge`.
+published on npm, so the npm package's `paged-node` reports that paged.data is not
+loaded. In a checkout of
+[`paged-media/paged`](https://github.com/paged-media/paged), run `bun install`,
+build the module's engine (`moon run data:wasm`) and run `bun src/bin.ts` in
+`apps/cli` with `--plugins=@paged-media/data`; that is the `paged-node` of the
+examples below.
 
 ## The template
 
-The template is the one `paged merge` takes: a document whose text frames hold
-`<<field>>` placeholders (the form InDesign's Data Merge uses), and optionally
-image placeholder rectangles named with `--image-field`. Every option of
-`merge`'s layout applies to each unit.
+The template is the one a Data Merge takes, as in the
+[worked example](/docs/paged/use-cases/indesign-server#worked-example-a-template-and-a-csv-to-pdfx-4):
+a document whose text frames hold `<<field>>` placeholders (the form InDesign's
+Data Merge uses), and optionally image placeholder rectangles named with
+`--image-field`. Every option of `merge`'s layout applies to each unit.
 
 ## Per record
 
@@ -104,8 +105,8 @@ Plus the options every verb takes (`--plugins`, `--font`, `--cmyk-profile`, …)
 
 `--format pdf` writes each file through paged.publish's typed `exportPdf` when
 that module is loaded — the PDF the editor's Export dialog makes — and through
-the engine's own PDF door otherwise. The same holds for every verb that writes
-a PDF: `export`, `merge --format pdf`, `template fill -o x.pdf`, `package --pdf`
+the engine's own PDF door otherwise. The same holds for every `paged-node` verb
+that writes a PDF: `export`, `merge --format pdf`, `template fill -o x.pdf`, `package --pdf`
 and `-o x.pdf` on a write. `export --core` keeps the engine's door.
 
 ## Failures
@@ -113,6 +114,12 @@ and `-o x.pdf` on a write. `export --core` keeps the engine's door.
 A run that would write nothing exits `1` and says why: a query that selects no
 records, or a merge that placed no record (the template's first page holds no
 `<<field>>` placeholder). A usage error exits `2`.
+
+`generate` writes what the records give; it does not ask whether anyone approved
+the pages. For a document with data bindings, `paged data publish` of the native
+command does (on `main`, for the release after 0.90.0): it checks the run, compares
+it with an approved proof or the pages signed off with `paged sign-off`, and writes
+the file with a manifest, or withholds it and says why.
 
 ## Related
 

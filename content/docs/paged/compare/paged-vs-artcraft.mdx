@@ -6,7 +6,7 @@ diataxis: explanation
 status: published
 owner: paged-docs
 describes: [round-tripping, scripting, plugin-platform]
-reviewed: "2026-10-12"
+reviewed: "2026-12-30"
 ---
 
 **How does Paged compare to ArtCraft and its page-layout app, DesignCraft?**
@@ -53,8 +53,8 @@ and rendered by the same engine:
 | Vector drawing | VectorCraft | [paged.draw](/docs/paged/plugins/draw), in a frame |
 | Image retouching | PhotoCraft | [paged.image](/docs/paged/plugins/image), in a frame |
 | Spreadsheets and charts | GridCraft | [paged.sheet](/docs/paged/plugins/sheets), in a frame |
-| Presentations | DeckCraft | paged.slide (in development): a deck opens as pages |
-| PDFs | PdfCraft | `@paged-media/pdf`: a PDF opens as an editable document |
+| Presentations | DeckCraft | [paged.slide](/docs/paged/plugins/slide) (experimental): a deck opens as pages |
+| PDFs | PdfCraft | [paged.publish](/docs/paged/plugins/publish): a PDF opens as an editable document |
 
 ## Format and interchange
 
@@ -76,7 +76,8 @@ documents no plugin system and no document scripting language.
 Paged has a sandboxed [scripting](/docs/paged/scripting) model over the document
 (frames, stories, styles), a command-line tool, and a public [plugin
 SDK](/docs/paged/plugin-sdk) — the same toolkit Paged's own content types are
-built with. See [automated publishing](/docs/paged/use-cases/automated-publishing).
+built with. The editor loads only those for now; a plugin of your own runs in its
+tests and on the command line. See [automated publishing](/docs/paged/use-cases/automated-publishing).
 
 ## Licensing
 

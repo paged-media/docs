@@ -1,67 +1,143 @@
 ---
 title: The BundleHost
-description: Area-by-area reference for the BundleHost — the single object a plugin receives at activation, carrying contribution registration, document access, selection, viewport, overlays, storage, diagnostics, and capability detection.
+description: Area-by-area reference for the BundleHost, the single object a plugin receives at activation — contributions, document, selection, overlays, storage, failures.
 tier: pro
 diataxis: reference
 status: published
 owner: paged-docs
+reviewed: "2026-12-30"
 ---
 
 **One parameter carries the whole platform.** `activate(host)` receives a
-`BundleHost`; this page is its complete surface at API v0.2. Every member
-returns serializable data or a `Disposable`; expected failures resolve as
-results, never throws.
+`BundleHost`. This page covers the members most plugins use and lists the rest at
+the end. Every member is always there. A host that cannot back one says so
+through [`host.supports`](#hostsupportsfeature), and the member answers empty,
+refuses or does nothing; it is never missing.
+
+Two rules hold everywhere. A use the manifest does not declare is refused
+([The manifest](/docs/paged/plugin-sdk/the-manifest#capabilities)). And a document
+write that is not applied is an answer, not an exception:
+`{ applied: false, error }`.
+
+The Paged editor hands this object to its built-in modules only. Your own bundle
+gets one from the SDK's fake editor, from the headless host and from
+`paged-node`; see [what you can do today](/docs/paged/plugin-sdk#what-you-can-do-with-it-today).
 
 ## `host.manifest` · `host.log`
 
 Your own manifest (read-only) and a namespaced logger
-(`debug/info/warn/error`, prefixed `[<plugin-id>]`). The logger shares its
-sink with the [diagnostics channel](#hostdiagnostics).
+(`debug/info/warn/error`, prefixed `[<plugin-id>]`).
 
 ## `host.contribute`
 
-Every method enforces the namespace rule and tracks the registration for
-structural teardown. All return `Disposable`.
+Every method checks the manifest and tracks the registration, so that it goes
+when the bundle goes. All return a `Disposable`, except where noted.
 
 | Method | Registers | Notes |
 |---|---|---|
-| `tool(c)` | a tool-rail entry | `ToolContribution`: id, title, icon, shortcut, flyout `group`, rail `section`, cursor, and the `gesture()` handler factory the host mounts when the tool activates. The host derives the activation command + guarded shortcut from the registry; [`contributeTool`](/docs/paged/plugin-sdk/the-gesture-kit#registering-the-tool) is the recommended door. |
-| `panel(c)` | a panel | `PanelContribution`: id, title, React component, default dock/group, icon. The host derives `paged.panel.show/hide.<id>` commands; panels compose the host UI kit so they read as native. |
-| `command(c)` | a command | id, title, category, `handler(paged, payload?)`. Reachable from the command palette and keybindings. |
-| `keybinding(c)` | a key binding | `{ key: "cmd+shift+h", command, when? }`. The `when` predicate receives live editor state (e.g. suppress single-key tool shortcuts while a text caret is active). |
-| `overlay(c)` | a canvas overlay | Renders into the shared camera-transformed SVG above the page. |
-| `editContext(d)` | — | **Reserved.** Throws `PluginApiNotImplemented`. |
-| `objectType(d)` | — | **Reserved.** Throws `PluginApiNotImplemented`. |
-
+| `tool(c)` | a tool-rail entry | id, title, icon, shortcut, flyout `group`, rail `section`, cursor, and the `gesture()` factory the host calls when the tool is taken. The host derives the activation command and the guarded shortcut. See [Building a drawing tool](/docs/paged/plugin-sdk/the-gesture-kit). |
+| `panel(c)` | a panel | id, title, React component, default dock and group, icon. |
+| `schemaPanel(c)` | a panel as data | sections and rows the host draws with its own controls. No React. |
+| `command(c)` | a command | id, title, category, `handler(paged, payload?)`. Reachable from the command palette, menus and keybindings. |
+| `menu(c)` | a menu entry | `path` (`"Object/Insert chart…"`), the `command` it runs, and a scope: whenever a document is open, or only inside one of your edit contexts. The command must be registered first. |
+| `keybinding(c)` | a key binding | `{ key: "cmd+shift+h", command, when? }`. The `when` predicate receives live editor state (e.g. to suppress a key while a text caret is active). |
+| `overlay(c)` | a canvas overlay | drawn into the shared camera-transformed SVG above the page. |
+| `editContext(c)` | an edit context | a double-click on content your matcher claims enters it: your tools and panels, a breadcrumb, Escape to leave. |
+| `frameSurface(c)` | a live surface | your own DOM over the frame while one of your edit contexts is active on it. |
+| `objectType(c)` | an object type | frames that carry your metadata; a double-click enters the edit context you name. |
+| `importer(c)`, `exporter(c)` | a file format | file extensions and a function over the bytes. |
+| `objectModel(m)` | object kinds and typed commands | addressable from scripts, the command line and other plugins. Returns a handle that announces changes. |
+| `sceneLayer()` | drawing inside a frame | returns the surface to submit vector content or an image to. The engine clips it, colour-manages it and prints it. |
+| `bindingProvider(type, p)` | values for the host's own panels | while your edit context is active, the host's panels read and write your content. |
+| `controlBarGroup(c)`, `statusItem(c)`, `marginBand(c)`, `subContextProvider(c)` | parts of the editor around your edit context | a group in the control bar, an item in the status bar, balloons beside the page, a way into headers and notes. |
+| `presentation(c)`, `view(c)` | a whole surface | full screen, or in place of the canvas. |
+| `workbookEditor(c)`, `commentAnchor(c)` | a service for other bundles | an editor for workbooks, the place of a cell's comment. |
+| `control(c)`, `controlGroup(c)` | single fields and buttons in the control bar | from the release after 0.90.0. |
 
 <EditorFigure id="plugin-panel" />
+
+## When something fails
+
+What the host does with a plugin that throws or asks for what is not there.
+Except where a line says 0.90.0, this is the behaviour of the release after
+0.90.0.
+
+- **`activate()` throws.** The bundle is not loaded and what it had registered
+  goes. `loadBundle` does not throw: its handle has `active: false` and the reason
+  in `activationError`, in 0.90.0 too. New is that the plugin's id and the error
+  are written to the console; 0.90.0 says nothing unless the host reads the handle.
+- **A part throws later.** The editor takes away the part, not itself. A tool that
+  throws is dropped, its drag is cancelled, and another tool is taken. An overlay,
+  a margin band or a frame surface disappears, a module view shows a notice in its
+  place. The person is told once what stopped, and it stays in Problems. This catches
+  exceptions, not a function that never returns.
+- **The bundle goes.** Whatever it registered goes with it: contributions, its data
+  providers, its rows in the Problems list, and a tool preview it still shows.
+- **The host has no place for a contribution.** A host without menus registers no
+  menu entry. The bundle still loads, and one warning per kind says so. Ask first
+  if it matters: `host.supports("contribute.menu@1")`.
+- **A name is taken.** A second menu entry at the same path is refused, and so is
+  a second data provider with the same id. The call throws and names it.
 
 ## `host.document`
 
 Read broadly; write through one door.
 
 ```ts
-mutate(m: Mutation, options?: MutateOptions): Promise<MutationOutcome>
-//  → { applied: true, createdId, pageIds, appliedSeq? } | { applied: false, error }
-undo(): Promise<void>            redo(): Promise<void>
-collection<T>(name): Promise<readonly T[]>   // swatches, layers, styles, …
-meta(): Promise<DocumentMeta>                // pageCount, units, colorMode, …
-pathAnchors(id): Promise<PathAnchorsResult | null>   // Bézier anchor table
-hitTest(pageId, [x, y], filter?): Promise<HitResult | null>
-elementGeometry(ids): Promise<ElementGeometryItem[]>
-tree(): Promise<SceneTreeNode[]>
-getMetadata(id): Promise<PluginMetadataEnvelope | null>
-setMetadata(id, envelope | null): Promise<MutationOutcome>
-onDidChange(l): Disposable
-//  fires { kind: "mutationApplied" | "gestureCommitted" | "undoApplied" | "redoApplied" | …,
-//          pageIds, appliedSeq? }
+import type {
+  CollectionName,
+  Disposable,
+  DocumentChangeEvent,
+  DocumentMeta,
+  ElementGeometryItem,
+  ElementId,
+  HitFilter,
+  HitResult,
+  MutateOptions,
+  Mutation,
+  MutationOutcome,
+  PageId,
+  PathAnchorsResult,
+  PluginMetadataEnvelope,
+  SceneTreeNode,
+} from "@paged-media/plugin-sdk/api";
+
+// An excerpt of DocumentSurface.
+interface HostDocument {
+  // { applied: true, createdId, pageIds, appliedSeq? } or { applied: false, error }
+  mutate(mutation: Mutation, options?: MutateOptions): Promise<MutationOutcome>;
+  undo(): Promise<void>;
+  redo(): Promise<void>;
+
+  collection<T>(name: CollectionName): Promise<readonly T[]>; // swatches, layers, styles, …
+  meta(): Promise<DocumentMeta>; // pageCount, units, colorMode, …
+  tree(): Promise<SceneTreeNode[]>;
+  pathAnchors(id: ElementId): Promise<PathAnchorsResult | null>; // the Bézier anchor table
+  elementGeometry(ids: ElementId[]): Promise<ElementGeometryItem[]>;
+  hitTest(pageId: PageId, point: [number, number], filter?: HitFilter): Promise<HitResult | null>;
+
+  getMetadata(id: ElementId): Promise<PluginMetadataEnvelope | null>;
+  setMetadata(id: ElementId, envelope: PluginMetadataEnvelope | null): Promise<MutationOutcome>;
+
+  // kind: "mutationApplied", "gestureCommitted", "scriptResult", "undoApplied" or
+  // "redoApplied"; with pageIds, and the undo step it made in appliedSeq
+  onDidChange(listener: (e: DocumentChangeEvent) => void): Disposable;
+}
 ```
 
-`mutate` is **the** write path. Every change lands on the editor's single
-undoable Operation channel — plugin and native edits share one history. The
-typed `Mutation` union (path topology, properties, swatches, gradients,
-layers, pathfinder booleans, batches, …) is re-exported by
-`@paged-media/plugin-sdk/api`; batches apply atomically and undo as one step.
+There is more behind it: element and style properties, the text of a story, frame
+chains, closed regions, snapping, the named undo log, SVG in and out, and events
+for a document that was opened or is about to be saved. The types in
+`@paged-media/plugin-sdk/api` describe each member.
+
+`mutate` is **the** write path. Every change lands on the engine's single
+undoable channel — plugin and native edits share one history. The typed
+`Mutation` union (path topology, properties, swatches, gradients, layers,
+pathfinder booleans, batches, …) is re-exported by `@paged-media/plugin-sdk/api`;
+batches apply atomically and undo as one step.
+
+Coordinates: anchor tables are in the element's local frame (apply the result's
+`itemTransform` to reach page-local space); hit-test points are page-local pt.
 
 ### A follow-up write in the same undo step
 
@@ -74,14 +150,24 @@ leave the rebuilt content behind. `mutate(m, { amend })` applies the mutation
 rebuild, and one redo replays both:
 
 ```ts
-if (host.supports('document.mutate.amend@1')) {
+import type {
+  BundleHost,
+  DocumentChangeEvent,
+  Mutation,
+} from "@paged-media/plugin-sdk/api";
+
+/** Yours: the writes that bring the derived content up to date. */
+declare function rebuildFor(change: DocumentChangeEvent): Mutation[];
+
+export function keepInStep(host: BundleHost): void {
+  if (!host.supports("document.mutate.amend@1")) return;
   host.document.onDidChange(async (e) => {
-    if (e.appliedSeq === undefined) return;      // an undo or a redo
+    if (e.appliedSeq === undefined) return; // an undo or a redo
     let step = e.appliedSeq;
     for (const m of rebuildFor(e)) {
       const out = await host.document.mutate(m, { amend: step });
-      if (!out.applied) break;                   // notAmendable: the user moved on
-      step = out.appliedSeq ?? step;             // the next write amends this number
+      if (!out.applied) break; // notAmendable: the user moved on
+      step = out.appliedSeq ?? step; // the next write amends this number
     }
   });
 }
@@ -111,12 +197,7 @@ if (host.supports('document.mutate.amend@1')) {
   undo step, an amended one included.
 
 paged.draw uses this to rebuild a pattern, repeat, blend, objects-on-path or
-live-paint group in the step of the edit that changed its sources. Both members
-are in the SDK on `main` and ship with the next release.
-
-Coordinate convention for `pathAnchors` and `hitTest`: anchor tables are in
-the element's local frame (apply the result's `itemTransform` to reach
-page-local space); hit-test points are page-local pt.
+live-paint group in the step of the edit that changed its sources.
 
 ### Plugin metadata
 
@@ -138,75 +219,121 @@ insert with a `setPluginMetadata` whose element id is the literal
 recent creating member, and the whole batch applies atomically:
 
 ```ts
-await host.document.mutate({
-  op: "batch",
-  args: {
-    ops: [
-      { op: "insertFrame", args: { pageId, bounds } },
-      {
-        op: "setPluginMetadata",
-        args: {
-          elementId: { kind: "rectangle", id: "$created" },
-          key: "x-paged:my.plugin",       // must be YOUR derived key
-          value: JSON.stringify({ v: 1, data: { … } }),
+import type { BundleHost, MutationOutcome, PageId } from "@paged-media/plugin-sdk/api";
+
+export function insertTagged(host: BundleHost, pageId: PageId): Promise<MutationOutcome> {
+  return host.document.mutate({
+    op: "batch",
+    args: {
+      ops: [
+        { op: "insertFrame", args: { pageId, bounds: [72, 72, 144, 216] } },
+        {
+          op: "setPluginMetadata",
+          args: {
+            elementId: { kind: "rectangle", id: "$created" },
+            key: `x-paged:${host.manifest.id}`, // must be YOUR derived key
+            value: JSON.stringify({ v: 1, data: { source: "chart-1" } }),
+          },
         },
-      },
-    ],
-  },
-});
+      ],
+    },
+  });
+}
 ```
+
+`getDocumentMetadata` and `setDocumentMetadata` do the same for the document as a
+whole.
 
 ## `host.selection`
 
 ```ts
-get(): ElementId[]
-set(ids, mode?): Promise<ElementId[]>   // mode: "replace" (default) | …
-onDidChange(l): Disposable
+import type { Disposable, ElementId, SelectionMode } from "@paged-media/plugin-sdk/api";
+
+interface HostSelection {
+  get(): ElementId[];
+  set(ids: ElementId[], mode?: SelectionMode): Promise<ElementId[]>; // "replace" by default
+  onDidChange(listener: (ids: ElementId[]) => void): Disposable;
+}
 ```
 
 ## `host.viewport`
 
 ```ts
-camera(): { scale, tx, ty }   // snapshot, CSS px
-pxToPt(px: number): number    // screen px → document pt at current zoom
+interface HostViewport {
+  camera(): { scale: number; tx: number; ty: number }; // a snapshot, in CSS px
+  pxToPt(px: number): number; // screen px → document pt at the current zoom
+}
 ```
 
 `pxToPt` is the constant-screen-tolerance idiom: a 6 px pick radius should
-stay 6 px on screen at every zoom level.
+stay 6 px on screen at every zoom level. The viewport also goes to a page
+(`goToPage`), says which one is on screen, and reveals a range of text.
 
 ## `host.overlay`
 
+The in-progress gesture preview — page-local pt, rendered by the host above the
+canvas, excluded from export:
+
 ```ts
-setToolPreview(shape | null)
-// shape: { pageId, points: [x,y][], close? }  — polyline
-//      | { pageId, rect: [t,l,b,r] }          — rubber-band rect
+import type { BundleHost, PageId } from "@paged-media/plugin-sdk/api";
+
+export function previews({ overlay }: BundleHost, pageId: PageId): void {
+  // A polyline.
+  overlay.setToolPreview({ pageId, points: [[0, 0], [40, 0], [40, 30]], close: true });
+  // A rubber band: [top, left, bottom, right].
+  overlay.setToolPreview({ pageId, rect: [0, 0, 30, 40] });
+  // Curves, as anchors with their two handles.
+  overlay.setToolPreview({
+    pageId,
+    anchors: [
+      { anchor: [0, 0], left: [0, 0], right: [20, 0] },
+      { anchor: [40, 30], left: [40, 10], right: [40, 30] },
+    ],
+  });
+  // Nothing.
+  overlay.setToolPreview(null);
+}
 ```
 
-The in-progress gesture preview channel — page-local pt, rendered by the host
-above the canvas, excluded from export. Cubic previews are flattened to
-polylines at this surface today.
+There is one preview slot. `setToolPreviews` puts several shapes into it,
+`layer(id)` keeps a set of shapes of its own that stays until you clear it, and
+`handles(id)` draws handles the person can drag. All of it needs
+`capabilities.rendering` to include `"overlay"`.
 
 ## `host.storage`
 
 Namespaced key-value persistence (`paged.plugin.<id>.*`), JSON values:
 
 ```ts
-get<T>(key): T | undefined     set(key, value)
-delete(key)                    keys(): string[]
+interface HostStorage {
+  get<T>(key: string): T | undefined;
+  set(key: string, value: unknown): void;
+  delete(key: string): void;
+  keys(): string[];
+}
 ```
+
+It belongs to the person's browser. What has to travel with the document goes into
+[metadata](#plugin-metadata), or, as bytes, into `host.parts`.
 
 ## `host.diagnostics`
 
-The plugin→host problem channel — parse errors, unsupported-feature warnings:
+The plugin's problems — parse errors, unsupported features — in sets under keys
+you choose:
 
 ```ts
-set(key, Diagnostic[])   // { severity, message, source?, line?, column? }
-clear(key?)              get(key): Diagnostic[]
-onDidChange(l): Disposable
+import type { Diagnostic, Disposable } from "@paged-media/plugin-sdk/api";
+
+interface HostDiagnostics {
+  set(key: string, diagnostics: Diagnostic[]): void; // { severity, message, source?, line?, column? }
+  clear(key?: string): void;
+  get(key: string): Diagnostic[];
+  onDidChange(listener: (key: string) => void): Disposable;
+}
 ```
 
-Mirrored to the console in v0; the host's problems UI consumes the same store
-as it lands.
+The editor shows them in its Problems list. They are mirrored to the console as
+well.
 
 ## `host.nativeDocument`
 
@@ -214,37 +341,60 @@ Capability-gated access to the document's core-owned parts, and the door an
 importer uses to open its file as the active document:
 
 ```ts
-readModel(): Promise<Uint8Array | null>        // needs capabilities.document.readNative
-readComposition(): Promise<Uint8Array | null>
-listParts(prefix?): Promise<string[]>
-open(bytes: Uint8Array): Promise<void>         // needs capabilities.document.openNative
+interface HostNativeDocument {
+  readModel(): Promise<Uint8Array | null>; // needs capabilities.document.readNative
+  readComposition(): Promise<Uint8Array | null>;
+  listParts(prefix?: string): Promise<string[]>;
+  open(bytes: Uint8Array): Promise<void>; // needs capabilities.document.openNative
+}
 ```
 
-Always present: a host without a backend answers `null` and `[]`, rejects
-`open`, and `supports("document.readNative@1")` /
-`supports("document.openNative@1")` are false. The editor backs it, and on
-`main` (next release) so does the SDK's **headless host**
-(`createHeadlessHost`): by default it backs the door with the engine, so an
-importer opens its file standalone headless too — the Node command line opens a
-`.docx` as a document of its own this way. `HarnessOptions.nativeDocument`
-replaces the backend, or with `false` wires none, to test the host without it.
+A host without a backend answers `null` and `[]`, rejects `open`, and
+`supports("document.readNative@1")` / `supports("document.openNative@1")` are
+false. The editor backs it, and so does the SDK's **headless host**
+(`createHeadlessHost`) with the engine: an importer opens its file standalone
+there, and the Node command line opens it as a document of its own this way.
+`HarnessOptions.nativeDocument` replaces the backend, or with `false` wires none,
+to test the host without it.
+
+## The other members
+
+| Member | What it is for |
+|---|---|
+| `objects` | read, write and query any object by address, and run typed commands: the engine's and every loaded plugin's |
+| `model` | the object model a `paged.*` script holds, as an asynchronous API |
+| `text` | the caret and the text selection, and measuring text with the document's fonts |
+| `parts`, `media` | bytes kept inside the document: your own parts, and a movie or sound frame's medium |
+| `blob` | large bytes kept in the browser, not in the document |
+| `render`, `images` | page images from the engine, and tiles for a placed picture |
+| `transformBox` | the host's transform box around a shape you own |
+| `shell` | open a panel, pick or save a file, enter or leave an edit context, show a presentation or a view |
+| `widgets`, `bindings`, `tools`, `strings` | the host's controls for your panels, values a schema panel follows, the options of your tools, your words in the editor's language |
+| `notify`, `journal` | say how an operation ended, and note events for a bug report |
+| `comments`, `workbooks`, `data`, `dataProviders`, `actions` | comment threads, workbooks, the document's data, and services shared between bundles |
+| `documents` | serialize the open document, or replace it |
+| `assets`, `clipboard`, `network`, `secrets`, `workers`, `modules`, `ml` | document fonts and pictures, the system clipboard, consent to reach an origin, credentials by reference, worker threads, your WebAssembly files, local models |
+| `forDocument(id)` | this host, kept on one of several open documents. From the release after 0.90.0. |
+| `publication` | ask the person to sign the document off. From the release after 0.90.0. |
 
 ## `host.supports(feature)`
 
-Runtime capability detection, preferred over version sniffing for graceful
-degradation:
+Run-time capability detection, preferred over version sniffing for graceful
+degradation: `host.supports("clipboard@1")`.
 
-```ts
-if (host.supports("document.hitTest@1")) { … }
-```
+Feature strings have the form `"area.member@major"`. What every host of this SDK
+has is exported as `HOST_FEATURES`. The rest depends on what the host application
+wired up, and `supports()` is the only way to know.
 
-Feature strings have the form `"area.member@major"`; the implemented set is
-exported as `HOST_FEATURES` from `@paged-media/plugin-sdk`, so code, tests,
-and these docs cannot drift apart.
+## `host.editor` — not part of the contract
 
-## `host.editor` — the marked escape hatch
+The raw handle of the editor the bundle runs in. It bypasses the capability check
+and the one write door, its shape follows the editor and not the API version, and
+it goes away when bundles are isolated from the page. It is marked `@deprecated`
+from birth. Gesture handlers receive the same handle in `onActivate`, and the same
+rule holds there.
 
-The raw editor handle, present at v0 **by design** (gesture handlers receive
-it from the host's tool spine anyway). The rule: any use of `host.editor` not
-reachable through a facade is an API gap by definition — record it, don't
-normalize it. This member does not survive the future isolate boundary.
+Some built-in modules still use it where a door is missing. A plugin of yours
+should not: a need for it is a gap in the contract worth
+[reporting](https://github.com/paged-media/paged/issues). The headless host hands
+out a minimal stand-in, so code that relies on it cannot be tested there.
