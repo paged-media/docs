@@ -1,6 +1,6 @@
 ---
 title: The paged command from npm
-description: The `paged` command, its `paged mcp` server and the `paged-node` plug-in host, installed from npm as @paged-media/paged — no Rust toolchain, Node 22 or later, or Bun.
+description: Install the paged command line from npm as @paged-media/paged — the engine's own program for macOS, Linux and Windows, and paged-node, which runs plugins.
 tier: intermediate
 diataxis: how-to
 status: published
@@ -8,26 +8,66 @@ owner: paged-docs
 reviewed: "2026-12-31"
 ---
 
-**In short:** `@paged-media/paged` on npm carries two commands. `paged` is the
-native program: the engine compiled for your platform, the same binary the
-[command-line reference](/docs/paged/cli) describes. `paged-node` runs on Node and
-adds what needs JavaScript: plug-ins of your own, and scripts with the object
-model. Both run with `npx`; no Rust toolchain is needed. The launcher needs Node
-22 or later, or Bun.
+**In short:** `@paged-media/paged` on npm installs two commands. `paged` is the
+engine's own command line, built for your platform: it opens, scripts, renders,
+checks and exports documents, and serves the engine over HTTP and to MCP clients.
+`paged-node` is the command line that runs JavaScript: it loads plugins. You need
+Node 22 or later, or Bun, and no Rust toolchain.
 
 ## Run it
 
 ```bash
 npx @paged-media/paged --help
-npx @paged-media/paged get brochure.idml 'swatch[name=Black]'
-npx @paged-media/paged set brochure.idml page:#1 itemName Cover -o out.paged
+npx @paged-media/paged new --size a4 -o brochure.paged
+npx @paged-media/paged get brochure.idml swatch:Black value
+npx @paged-media/paged script brochure.idml retitle.js -o brochure.paged
+npx @paged-media/paged render brochure.idml --page 1 --dpi 144 -o page-1.png
 npx @paged-media/paged export brochure.idml -o brochure.pdf
 ```
 
 Installed into a project (`npm install -D @paged-media/paged`), the commands are
-`npx paged` and `npx paged-node`. The native binary comes as an optional
-dependency for macOS (Apple silicon and Intel), Linux (arm64 and x64) and Windows
-(x64).
+`npx paged` and `npx paged-node`. The [command reference](/docs/paged/cli) lists every
+command and option of `paged`.
+
+<Callout type="warn">
+In 0.90.0 `paged export` writes a PDF whatever the output file is called. For another
+format, name it: `--format idml` or `--format paged`. On `main` the file's extension
+decides, and one that contradicts `--format` is refused.
+</Callout>
+
+The program comes in a package of its own per platform, which npm installs with this
+one: macOS on Apple silicon and Intel, Linux on arm64 and x64 (statically linked, so
+Alpine works too), and Windows on x64. An install without optional dependencies
+(`npm install --omit=optional`) has no program, and `paged` says so.
+
+## Which of the two
+
+| You want to | Use |
+|---|---|
+| Open, script, render or export a document; read or set a property | `paged` |
+| [Check it or package it for the printer](/docs/paged/cli/preflight-and-package) | `paged` |
+| Merge a CSV into a template | `paged data merge` |
+| [List, fill or check a template's fields](/docs/paged/cli/template) | `paged template` |
+| Serve the engine over HTTP, or run a queue of jobs | `paged serve`, `paged jobs serve` |
+| [Run InDesign Server's scripts](/docs/paged/use-cases/indesign-server#your-indesign-scripts) | `paged ids` |
+| Load a plugin and use its objects, commands or formats | `paged-node … --plugins <a,b>` |
+| Create or delete any object, or apply a list of changes as one undo step | `paged-node create`, `delete`, `batch` |
+| Run a Node module against a document | `paged-node run` |
+| [Let Claude change a document](/docs/paged/scripting/claude#from-the-command-line) | `paged-node ai` |
+| [One file per record](/docs/paged/cli/generate) | `paged-node generate`, in a checkout |
+
+Some verbs exist in both: `get`, `set`, `query`, `invoke`, `export`, `template`,
+`preflight`, `package`, `describe` and `mcp`. They differ in 0.90.0:
+
+- `paged-node` answers JSON (`--text` for people); `paged` answers text (`--json`
+  where a command has it).
+- `paged-node set`, `create`, `delete`, `batch` and `invoke` change the file in place
+  unless you give `-o` or `--no-save`; `paged` writes only the file `-o` names.
+- `paged-node get` also takes a selector (`'swatch[name=Black]'`) and lists every
+  property; `paged get` reads one property of one object.
+
+On `main` a shared verb of `paged-node` runs the native command of that name unless
+`--plugins` loads a plugin, and every verb writes a file only with `-o`.
 
 ## `paged mcp`: the engine for agents
 
@@ -48,9 +88,10 @@ It serves:
   `$PAGED_LIBRARY`, else `~/.paged/library`), each a repository of versions and
   branches: `list_documents`, `describe_document`, `read_part`, `history`,
   `diff`, `create_branch`, `commit_parts`, `propose_change`, `list_changes`,
-  `download_link`.
-- **The engine:** `open_document`, `run_script` (`paged.*` scripts),
-  `render_page` (a PNG) and `save_document`.
+  `download_link`. `paged library import` and `paged library list` manage it.
+- **The engine:** `create_document` (a blank page of a given size), `open_document`,
+  `run_script` (`paged.*` scripts), `render_page` (a PNG), `save_document` and
+  `export_document` (a PDF, IDML or `.paged` in the library's `exports/` folder).
 - **The capability catalog:** `lookup_api`.
 
 An agent's writes land on `agent/<run>/…` branches with provenance, for the
@@ -66,24 +107,35 @@ editor, their [module commands](/docs/paged/commands) run with `paged invoke`,
 includes what the modules drew. `paged ops` lists the commands and says which
 few need the open editor.
 
-In 0.90.0 the native program knows the engine's own documents and operations
-only; the modules' part of it needs a source checkout and `paged-node`.
+In 0.90.0 `paged` knows the engine's own documents and operations only, and the
+modules' part needs a source checkout and `paged-node`, as below.
 
-## `paged-node`: plug-ins and scripts on Node
+## Plugins
 
-`paged-node` hosts JavaScript [plug-ins](/docs/paged/plugin-sdk). `--plugins <a,b>`
-loads the bundles it names, by package name or path; `--plugins auto` loads every
-installed dependency of the current directory's `package.json` that declares a
-paged manifest. Without `--plugins` none is loaded.
+`paged-node` loads a plugin only when you ask for it, because a plugin is code that
+runs with your rights:
 
-| Verb | What it does |
-|---|---|
-| `create`, `delete`, `batch`, `schema`, `commands` | Objects and typed commands of the engine and the loaded plug-ins. |
-| `run <doc> <script.js>` | Runs a JavaScript module with the object model. |
-| `generate` | [One file per record or group](/docs/paged/cli/generate). |
-| `ai` | [Claude writes scripts for a brief](/docs/paged/scripting/claude). |
-| `ml` | The local image model's health, generation and edits. |
-| `get`, `set`, `query`, `invoke`, `export`, `preflight`, `package`, `template`, `describe`, `data` | The native verbs. With `--plugins` they also reach the plug-ins' objects, commands, fields and formats. |
+```bash
+npx paged-node commands --plugins ./src/index.ts
+npx paged-node invoke brochure.idml com.example.hello.command.report '{}' \
+  --plugins ./src/index.ts -o out.idml
+```
+
+- `--plugins <a,b>` loads exactly those: package names, or paths of module files.
+- `--plugins auto` loads the ones installed in the current directory. Use it only
+  where you trust every package.
+- `PAGED_PLUGINS` in the environment takes the same values.
+
+`paged-node commands` lists every typed command of the engine and of the loaded
+plugins, with its arguments; `paged-node invoke` runs one
+([Module commands](/docs/paged/commands) explains arguments, files and results).
+
+In 0.90.0 the built-in modules (sheet, draw, image, data, publish, …) are part of the
+editor and are not on npm. A `paged-node` verb that needs one says that it is not loaded:
+`generate`, `merge` and `apply` need paged.data, `preflight` needs paged.publish.
+`paged data merge`, `paged data apply` and `paged preflight` do these jobs without a
+module. In a checkout of [`paged-media/paged`](https://github.com/paged-media/paged)
+the modules are workspace packages, and `--plugins` names them by package name or path.
 
 On `main`, for the release after 0.90.0, a shared verb without `--plugins` runs the
 native `paged` with the same arguments, and `paged-node mcp` is `paged mcp`. With
@@ -104,7 +156,7 @@ files, packages and reports. Four things changed with that:
 | Import | What it is |
 |---|---|
 | `@paged-media/paged` | the editing canvas: the wire types, the document model and WebGPU rendering. |
-| `@paged-media/paged/introspect` | read-only introspection (`Inspector`) and the static capability catalog. |
+| `@paged-media/paged/introspect` | introspection (`Inspector`) and the static capability catalog. |
 | `@paged-media/paged/repo` | the document repository: versions, branches and releases. |
 
 To show a document read-only, the [Viewer SDK](/docs/paged/sdk)

@@ -1,6 +1,6 @@
 ---
 title: paged preflight and paged package
-description: Check a document against a profile before output, and collect it with its links, fonts, a report and the lossless .paged into one folder.
+description: Check a document before output — missing links and fonts, text that does not fit — and collect it with its links, fonts, a report and the .paged in one folder.
 tier: intermediate
 diataxis: reference
 status: draft
@@ -11,36 +11,65 @@ reviewed: "2026-12-31"
 
 **Before a document leaves: check it, then hand it over whole.**
 
-**In short:** `paged preflight <doc>` checks a document, or a finished PDF, against
-a profile and lists what it finds. `paged package <doc> -o <dir>` writes a package
-folder: the document as IDML with its links pointed into `Links/`, every linked
-file, the fonts it sets in, `Instructions.txt`, a report, and the document as
-`.paged` with the module content IDML cannot carry. Both are verbs of the
-[`paged` command](/docs/paged/cli), which also comes from [npm](/docs/paged/cli/npm).
+**In short:** `paged preflight <doc>` checks a document's links, fonts, text and
+pictures and lists what is wrong. `paged package <doc> -o <folder>` writes a package:
+the document as IDML with its links pointed into `Links/`, every linked file, the
+fonts it is set in, `Instructions.txt`, a report, and the document as `.paged` with the
+module content IDML cannot carry. Both are commands of `paged`, which comes from
+[npm](/docs/paged/cli/npm); every option is in the [command reference](/docs/paged/cli).
 
 ## `paged preflight <doc>`
 
 ```bash
 paged preflight brochure.paged
-paged preflight brochure.paged --profile print --spec printer.json --strict
-paged preflight brochure.pdf --json
 ```
 
 ```text
-preflight basic: 0 error(s), 1 warning(s)
-warning	images.resolution	inline:u1 is 72 ppi, below 150 ppi (rectangle:u1)
+preflight basic: 1 error(s), 1 warning(s)
+error	links.missing	the linked file pic.png is missing (page 1, rectangle:u6)
+warning	template	“photo” shows a picture that is not in the package (pic.png). (frame:u6)
 unchecked	variables.unresolved	paged sets no caption or metadata variables a link could leave unresolved
 ```
 
-Each line is a severity, the rule, and what was found with the item it was
-found on. `unchecked` names a rule that could not be looked at here, and why.
+The `basic` profile holds InDesign's [Basic] checks and the engine's own:
+
+| Rule | Finds |
+|---|---|
+| `links.missing`, `links.modified` | A linked file that is not there, or has changed since it was placed. |
+| `fonts.missing` | A font nothing serves, so the text is set in the fallback face. |
+| `text.overset`, `footnotes.overflow` | Text or footnotes that do not fit. |
+| `images.undecodable`, `images.unrenderable`, `images.preview` | A picture that cannot be read or drawn, or that only a preview stands in for. |
+| `template` | A [template](/docs/paged/templates#template-preflight)'s own problems. |
+
+A rule that this document cannot be checked by is listed as `unchecked`, with why.
+`--json` prints the report with the state of every rule.
+
+<Callout type="warn">
+In 0.90.0 `paged preflight` exits 0 even when it finds an error, so a script has to read
+`errors` in the `--json` answer. On `main`, `--strict` makes an error exit 1.
+</Callout>
+
+`paged` looks for linked files where the link says, beside the document, in its `Links/`
+folder, and in every `--link-folder`; `--link-map <from=to>` maps a path from another
+machine. Fonts come from `--fonts`, the document's own `Document fonts/` and the ones
+installed on the machine.
+
+### More profiles
+
+On `main`, for the release after 0.90.0, a document, or a finished PDF, is checked against
+a profile, and the editor's Preflight panel finds the same:
+
+```bash
+paged preflight brochure.paged --profile print --spec printer.json --strict
+paged preflight brochure.pdf --json
+```
 
 | Profile | What it checks |
 |---|---|
 | `basic` (default) | InDesign's [Basic] checks: missing and modified links, missing fonts, overset text; pictures below 150 ppi, pictures that cannot be decoded, and a template's own findings. |
 | `print` | What a printer asks for: output intent, bleed, safety distance, picture resolution, ink limit, thin lines, spot colours. |
 | `contract` | The output contract saved with the document. |
-| `design` | How the text is set: smallest size, contrast, overrides of styles. On `main`, for the release after 0.90.0. |
+| `design` | How the text is set: smallest size, contrast, overrides of styles. |
 
 | Option | Meaning |
 |---|---|
@@ -49,72 +78,88 @@ found on. `unchecked` names a rule that could not be looked at here, and why.
 | `--strict` | Exit `1` when there is an error. Without it the exit code is `0` whatever is found. |
 | `--json` | The report as JSON: `ok`, `errors`, `warnings`, `findings` and the state of each rule. |
 
-The editor runs the same checks in its Preflight panel and while you work.
+### The PDF exporter's checks
 
-## `paged package <doc> -o <dir>`
+`paged-node preflight` runs another set: the findings of the PDF export, as the editor's
+Preflight panel shows them, for a PDF standard and a range of pages. It needs the
+[paged.publish](/docs/paged/commands/publish) module, which is not on npm, so it runs in
+a checkout of `paged-media/paged`:
+
+```bash
+paged-node preflight brochure.paged --pages 1-4 --text --plugins=@paged-media/publish
+```
+
+Here an error exits `1` in 0.90.0 already. On `main` this verb is the native
+`paged preflight`, run on the document as the loaded plugins leave it.
+
+## `paged package <doc> -o <folder>`
 
 ```bash
 paged package brochure.paged -o brochure-package --fonts ./fonts
-paged package brochure.paged -o brochure-package --pdf --standard pdfx4
+paged package brochure.paged -o brochure-package --pdf --standard pdfx4 --cmyk-profile press.icc
 ```
+
+The folder:
 
 ```text
 brochure-package/
 ├── brochure.idml          the document, its links pointed into Links/
 ├── brochure.paged         the whole document, module content included
 ├── Links/                 every linked file
-├── Document fonts/        the faces it sets in, where their licence allows
+├── Document fonts/        the faces it is set in, where their licence allows
 ├── Instructions.txt
 └── brochure Report.txt
 ```
 
-`-o` is a new or empty folder. A name that ends in `.zip` is refused: the package is
-a folder, and zipping it is up to you.
-
 | Option | Meaning |
 |---|---|
-| `-o, --out <dir>` | The package. **Required.** |
-| `--fonts <dir\|file>`, `--font-folder <dir>` | Where the document's faces are looked for, beside its own `Document fonts/` and the system's. |
-| `--no-system-fonts` | Leave the system's fonts out. |
-| `--link-folder <dir>`, `--link-map <from=to>` | Where a linked file is looked for when it is not where the document says. |
-| `--pdf` | Also write `<name>.pdf`, with the options of `paged export` (`--profile`, `--standard`, `--marks`, `--bleed`, …). |
-| `--no-paged`, `--no-idml`, `--no-links`, `--no-fonts`, `--no-report` | Leave that part out. |
+| `-o, --out <folder>` | The package. **Required.** |
+| `--fonts <dir\|file>`, `--font-family <name=path>` | Fonts to collect the document's faces from (repeatable). |
+| `--pdf` | Also write `<name>.pdf`, with the options of `paged export` (`--standard`, `--marks`, `--cmyk-profile`, …). |
+| `--no-paged`, `--no-idml` | Leave out `<name>.paged` or `<name>.idml`. |
+| `--no-links`, `--no-fonts`, `--no-report` | Do not copy the links or the fonts, or write no report. |
 | `--instructions <text>` | The text of `Instructions.txt`, instead of the default note. |
-| `--json` | The report as JSON. |
+| `--json` | Print the report as JSON. |
 
-**Links.** Each link's file is the bytes the document holds, or else the file the
-link names, relative to the document. A link that resolves to neither is
-reported `missing`.
+**A zip.** `paged` writes a folder, also when you call it `x.zip` (on `main` that name is
+refused). `paged-node package brochure.paged -o brochure.zip` writes a zip in 0.90.0; it
+needs no plugin.
 
-**Fonts.** The faces a page is really set in are collected. A face whose licence
-restricts embedding (OS/2 `fsType` 2) is listed and **not copied**; a family no
-face answers for is reported `missing`. Whether a font's licence lets you hand
-it on otherwise is your question: the report lists what was copied.
+**Links.** Each link's file is the bytes the document holds, or else the file the link
+names, found where it says, beside the document or in its `Links/`. A link that resolves
+to neither is reported `missing`. On `main`, a file found in a `--link-folder` is
+collected too.
 
-**The `.paged`.** It is written by default because a package is the
-document's archive: the IDML cannot carry a module's content (a sheet, a
-drawing, a web frame, data bindings), and the `.paged` keeps all of it. The
-report lists those parts, and says whether they are in the `.paged` or were left
-out with `--no-paged`.
+**Fonts.** An IDML names its fonts but carries none of them, so a face is collected from
+the files you give. A face whose licence restricts embedding (OS/2 `fsType` 2) is listed
+and **not copied**; a family no file answers for is reported `missing`. Whether a
+font's licence lets you hand it on otherwise is your question — the report lists what
+was copied.
+
+**The `.paged`.** It is written by default because a package is the document's archive:
+the IDML cannot carry a module's content (a sheet, a drawing, a web frame, data
+bindings), and the `.paged` keeps all of it. The report lists those parts.
 
 The JSON report:
 
 ```json
 {
-  "document": "brochure-package/brochure.idml",
-  "paged": "brochure-package/brochure.paged",
+  "document": "/work/brochure-package/brochure.idml",
+  "paged": "/work/brochure-package/brochure.paged",
   "pdf": null,
-  "moduleParts": ["paged/media.paged.sheet/…"],
-  "links": [{ "fileName": "photo.jpg", "sourceUri": "file:photo.jpg", "status": "copied", "from": "/work/photo.jpg" }],
-  "fonts": [{ "family": "Lora", "status": "copied", "files": [ … ] }],
+  "links": [
+    { "fileName": "pic.png", "sourceUri": "pic.png", "status": "copied", "from": "/work/Links/pic.png" }
+  ],
+  "fonts": [],
   "inks": [],
+  "moduleParts": [],
   "lost": []
 }
 ```
 
 `links[].status` is `written` (the document's own bytes), `copied` or `missing`;
-`fonts[].status` is `copied`, `restricted` or `missing`; `lost` lists what the
-IDML export could not carry.
+`fonts[].status` is `copied`, `restricted` or `missing`; both are `notCollected` when
+you left them out. `lost` lists what the IDML export could not carry.
 
 ## Related
 

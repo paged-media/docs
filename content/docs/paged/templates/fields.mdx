@@ -68,8 +68,9 @@ its own: a module field is never a way around the policy. A refused value is
 answered in one sentence the form shows next to the field. The engine lists a
 module field in `templateFields` without a value and refuses it in
 `setTemplateFields` ("a module field is set through its module"); the editor's
-template form, [`paged template`](/docs/paged/cli/template), scripts and the other
-surfaces without an editor route it to its module instead.
+template form and [`paged template`](/docs/paged/cli/template) route it to its module
+instead ([which of the two commands](/docs/paged/cli/template) does in 0.90.0), and on
+`main` scripts, jobs and MCP do too.
 
 The form shows the control the kind declares: text (one line or several), a
 number, a choice, a toggle, a picture, or a table.

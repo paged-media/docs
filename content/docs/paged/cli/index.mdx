@@ -1,10 +1,11 @@
 ---
 title: Command line (paged)
-description: The `paged` binary — open, author, render, export and verify documents from a shell, through the application host every surface shares. Generated from the binary's own parser.
+description: The `paged` binary — open, author, render, export and verify documents from a shell, through the application host they share with scripts, jobs and the HTTP service. Generated from the binary's own parser.
 tier: intermediate
 diataxis: reference
 status: published
 owner: paged-docs
+reviewed: "2026-12-31"
 ---
 
 **In short:** one binary that opens IDML or `.paged`, authors through the script
@@ -12,45 +13,68 @@ bridge, renders what the editor renders, exports IDML / `.paged` / PDF, reads
 back everything the engine knows about a document, and verifies the result.
 
 ```bash
-cargo build --release -p paged-cli      # → target/release/paged
+npm install @paged-media/paged          # then `npx paged …`
 ```
 
-Without a Rust toolchain, the same program comes from npm:
-[The paged command from npm](/docs/paged/cli/npm).
+[The paged command from npm](/docs/paged/cli/npm) is this program, built for macOS,
+Linux and Windows; the package also brings `paged-node`, which runs plugins. With a
+Rust toolchain, build it from a checkout of `paged-media/paged`:
+
+```bash
+cd engine/core && cargo build --release -p paged-cli      # → target/release/paged
+```
 
 <CliReference section="summary" />
 
 ## Why it is the same engine
 
 One application host opens, links, fills, renders and exports a document, whoever
-asks: `paged` on the command line, a [script](/docs/paged/scripting), a job,
-`paged serve` and [`paged mcp`](/docs/paged/cli/npm#paged-mcp-the-engine-for-agents).
+asks: `paged` on the command line, a [script](/docs/paged/scripting) it runs, a job and
+`paged serve`; on `main`, for the release after 0.90.0, also
+[`paged mcp`](/docs/paged/cli/npm#paged-mcp-the-engine-for-agents) and `paged session`.
 Below it, one engine changes, draws and writes documents for them and for the
 editor. An edit made here is the editor's own operation, and a file written here is
 the file the editor writes.
 
-On `main`, for the release after 0.90.0, that includes the built-in modules: `paged`
+That is the parity contract. On top of it, `paged` reads linked files from the disk:
+from the path the link names, the document's folder and its `Links/`, every
+`--link-folder`, or a path mapped with `--link-map`. `paged links list <doc>` says
+where each link resolves and which are missing. The editor in the browser has no disk
+to read, so there a picture arrives as bytes.
+
+On `main`, for the release after 0.90.0, the built-in modules are part of it: `paged`
 opens Word, PowerPoint, Excel, OpenDocument, CSV, PDF, HTML and picture files, runs
 the modules' [commands](/docs/paged/commands) and writes `.docx`, `.pptx`, `.xlsx`
 and `.csv` files. What stays with the editor is what needs its window: tools,
 panels, dialogs, and the few commands `paged ops` marks *in the editor only*.
 
-## Links, fonts and colour
+## Fonts and colour: the ordering rule
 
-A linked file is read from where the document says it is, relative to the document
-or absolute. `--link-folder` names folders to search when it is not there, and
-`--link-map` replaces the start of a path (`S:/Jobs=/srv/jobs`). `paged` reports
-what it did not find.
+Fonts are registered **before** the document is loaded, because the registry
+seeds shaping at load and a later registration cannot retroactively shape
+anything. A colour profile is registered and then made the working space
+**after** the load, because the model binds its profile at load time. Getting
+either backwards produces a document that looks right in the log and wrong on
+the page.
 
-A face is looked for in the document, in the folders and files the flags name
-(`--fonts`, `--font-folder`, `--font-family`), in the document's `Document fonts/`
-folder and in the system's fonts. Text whose family nothing answers for is set in
-the bundled Inter and reported as substituted; `--no-default-font` leaves it unset
-instead, to see what a document is missing.
+Two flags that read alike and are not:
 
-The CMYK profile the document was saved with, or the one it declares, is looked up
-by name among the installed ones, and `--cmyk-profile` names another. Without any,
-colours are converted by formula, and the run says so.
+- `--fonts <dir|file>` **registers** families. This is what makes a face
+  available to text that names it, and what `paged read font-face` serves back.
+- `--font <file>` is only the **fallback** face, for text whose family nothing
+  answers for.
+
+A family no flag names is looked for in the document's own `Document fonts/`, in every
+`--font-folder` and in the fonts installed on the machine (`--no-system-fonts` leaves
+those out). Text whose family is in none of them is set in **Inter**, which the program
+carries; `paged fonts <doc>` lists what serves each face. `--no-default-font` goes
+without a fallback: such text is then not set, its place on the page stays empty, and
+the command says so on stderr.
+
+On `main`, for the release after 0.90.0, the CMYK profile the document was
+saved with, or the one it declares, is looked up by name among the installed ones, on
+every surface; `--cmyk-profile` names another. Without any, colours are converted by
+formula, and the run says so.
 
 ## The command reference
 

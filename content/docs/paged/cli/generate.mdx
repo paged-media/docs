@@ -103,8 +103,10 @@ Plus the options every verb takes (`--plugins`, `--font`, `--cmyk-profile`, …)
 
 ## PDF output
 
-`--format pdf` writes each file with the engine's one PDF writer, the one behind the
-editor's Export dialog and [`paged export`](/docs/paged/cli).
+`--format pdf` writes each file with the engine's PDF writer, the one behind the
+editor's Export dialog and [`paged export`](/docs/paged/cli). In 0.90.0 it takes the
+Export dialog's defaults where paged.publish is loaded too (`--plugins`), and the
+engine's own otherwise; on `main` it takes those of `paged export`.
 
 ## Failures
 

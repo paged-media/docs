@@ -119,8 +119,9 @@ session (for example through the
   unchanged import still exports byte for byte. A tagged range is not yet
   enforced on its own — its field grants editing of its whole story — and
   templates made in paged have not yet been checked by opening them in InDesign.
-- **On a server.** [`paged template ingest <doc> -o <out>`](/docs/paged/cli/template)
-  does the same as Open as template: `--names` makes untagged items with a name fields too, and
+- **On a server.** `paged-node template ingest <doc> -o <out>` (on `main`, `paged` too;
+  see [paged template](/docs/paged/cli/template)) does the same as Open as
+  template: `--names` makes untagged items with a name fields too, and
   `--placeholders` turns plugin placeholders (Data Merge fields) into fields.
 
 ## Template preflight
@@ -140,9 +141,9 @@ fields concerned:
 | `fieldOnParentPage` | warning | A field is on a parent page, where no filler reaches it. |
 | `linkMissing` | warning | A picture field shows a picture that is not in the package. |
 
-The findings are the engine's `templateFindings` collection. They are not the
-PDF exporter's checks, which [`paged preflight`](/docs/paged/cli/preflight-and-package)
-runs.
+The findings are the engine's `templateFindings` collection.
+[`paged preflight`](/docs/paged/cli/preflight-and-package) lists them too, under the rule
+`template`, beside its checks of links, fonts and text.
 
 ## Catalogues
 

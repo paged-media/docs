@@ -22,11 +22,17 @@ and the same undo steps:
 | The [command line](/docs/paged/cli) | `paged invoke <doc> <id> '<json>'`; `paged ops` lists them. |
 | `paged serve`, jobs and [`paged mcp`](/docs/paged/cli/npm#paged-mcp-the-engine-for-agents) | a script's `paged.invoke`, as above. |
 
-This is `main`, for the release after 0.90.0. No editor and no plug-in is
-loaded for it: the modules' commands are part of the program. A few need the
-open editor, because they act on a caret, open a dialog or ask the GPU. Those
-are listed with the rest, and called anywhere else they are refused with the
-reason.
+The command line, jobs, `paged serve` and MCP run them on `main`, for the release
+after 0.90.0. No editor and no plug-in is loaded for it: the modules' commands are
+part of the program. A few need the open editor, because they act on a caret, open a
+dialog or ask the GPU. Those are listed with the rest, and called anywhere else they
+are refused with the reason.
+
+In 0.90.0 a module's commands exist only where its bundle is loaded: in the editor,
+and in `paged-node` with `--plugins`. The bundles are not on npm, so that takes a
+checkout of [`paged-media/paged`](https://github.com/paged-media/paged), where they
+are workspace packages: `paged-node invoke <doc> <id> '<json>'
+--plugins=@paged-media/sheet`, and `paged-node commands` to list them.
 
 ## Ids and arguments
 
@@ -50,7 +56,7 @@ numbers in points. A field with a default may be left out. Arguments are
 checked against the schema before the command runs, so a misspelled field or a
 wrong type is refused with the field's path.
 
-Objects are named by **address**, the same grammar `paged get` and `paged.set`
+Objects are named by **address**, the same grammar `paged-node get` and `paged.set`
 take: `textFrame:u12`, `page:#1`, `plugin:media.paged.sheet/workbook/main`.
 
 ## Bytes
@@ -78,6 +84,9 @@ command (its arguments do not fit, or what it acts on cannot take it) prints
 `Error: <reason> (<code>)`, exits `1` and writes nothing. In a script or an
 extension the promise rejects; the error's `code` is the same word, such as
 `invalidValue`, `unknownAddress` or `failed`.
+
+`paged-node invoke` prints `{ command, applied, result, saved, wrote }`, and in 0.90.0
+it writes the document back unless `--no-save` or `-o` says otherwise.
 
 Each command that changes the document is **one undo step** unless its page
 says otherwise, and the [template policy](/docs/paged/templates/permissions-and-roles)

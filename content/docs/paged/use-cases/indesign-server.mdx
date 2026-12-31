@@ -6,7 +6,7 @@ diataxis: how-to
 status: published
 owner: paged-docs
 describes: [scripting, data, the-renderer, round-tripping, package-anatomy]
-reviewed: "2026-12-30"
+reviewed: "2026-12-31"
 ---
 
 **Can Paged do the jobs a team runs on Adobe InDesign Server?**
@@ -16,8 +16,9 @@ application: the `paged` command line and its HTTP services open IDML, run
 JavaScript against the document, merge records into a template and write PDF/X-4,
 IDML, `.paged`, PNG and JPEG. It is one program you install from npm or build, with
 no seat or licence server in the loop. Some jobs are not covered: it does not read
-`.indd` files, and ExtendScript has to be rewritten. The table below says which job
-is which, with each status read from the [capability record](/docs/paged/state/matrix).
+`.indd` files, and it runs an InDesign Server script only as far as the part of the
+scripting object model it supports. The table below says which job is which, with
+each status read from the [capability record](/docs/paged/state/matrix).
 
 <SoftwareApplicationLd />
 
@@ -31,9 +32,9 @@ track, and its status is said in words.
 | --- | --- | --- |
 | Open a template without a desktop app | `paged` opens IDML and `.paged` headless; a `.paged` file is itself a valid IDML package | <SupportBadge feature="package-anatomy.core-import" compact lifecycle /> <SupportBadge feature="package-anatomy.paged-container" compact lifecycle /> |
 | Save back as IDML | `paged export --format idml`; an unchanged document re-serializes byte for byte | <SupportBadge feature="round-tripping.idml-reserialization" compact lifecycle /> |
-| Open native `.indd` files | Not supported: export IDML from InDesign once, then work from IDML | Not supported |
+| Open native `.indd` files | Not supported: export IDML from InDesign once, then work from IDML. `paged ids converter` prints a script that does the export in your own InDesign | Not supported |
 | Scripted layout changes | JavaScript against the `paged.*` API: `paged script`, `paged set`, `paged invoke` | <SupportBadge feature="scripting.cli" compact lifecycle /> <SupportBadge feature="scripting.full-mutation-surface" compact lifecycle /> |
-| Run existing ExtendScript (`.jsx`) or UXP scripts | No compatibility layer: scripts are rewritten against `paged.*`, which has its own object model | Not supported |
+| Run existing ExtendScript (`.jsx`) or UXP (`.idjs`) scripts | `paged ids run` runs one; `paged ids serve` answers the SOAP calls that send them (`RunScript` and sessions). A member Paged does not support throws an error that names it; compiled `.jsxbin`, AppleScript and VBScript are refused | New in 0.90.0, part of the object model |
 | A long-running engine process to send work to | `paged session` speaks NDJSON on stdin/stdout | <SupportBadge feature="scripting.headless-run" compact lifecycle /> |
 | An engine service to call over HTTP | `paged serve` answers `POST /run`, one stateless call per job, and exports PDF/X-4 in the call (see the worked example) | <SupportBadge feature="scripting.engine-serve" compact lifecycle /> |
 | A queue of jobs | `paged jobs serve` takes jobs over HTTP (export, merge, relink, package, script), runs them on its instances and serves their outputs | New in 0.90.0 |
@@ -181,6 +182,43 @@ the machine's parallelism), up to `--queue` more wait (default 64), and one more
 answered 503 straight away. Any instance can answer any call, so more throughput
 is more instances behind a load balancer.
 
+## Your InDesign scripts
+
+`paged ids run` runs an ExtendScript (`.jsx`) or UXP (`.idjs`) script without a
+server, with its arguments:
+
+```js title="card.jsx"
+var doc = app.documents.add();
+var frame = doc.pages.item(0).textFrames.add();
+frame.geometricBounds = ["72pt", "72pt", "120pt", "400pt"];
+frame.contents = "Hello, " + app.scriptArgs.getValue("name");
+doc.exportFile(ExportFormat.INDESIGN_MARKUP, File("card.idml"));
+"pages: " + doc.pages.length + ", text: " + frame.contents;
+```
+
+```bash
+paged ids run card.jsx --arg name=Ada
+# pages: 1, text: Hello, Ada      (and card.idml is written)
+```
+
+A script that uses something Paged does not support stops there, exits 1 and names
+it: `Object does not support the property or method 'panels' (error 55)`. With
+`--json` the answer holds the line and the file as well. Compiled scripts
+(`.jsxbin`), AppleScript and VBScript are refused.
+
+A client that talks to InDesign Server over SOAP can talk to `paged ids serve`
+instead. It answers `RunScript`, `BeginSession` and `EndSession`, and serves its
+service description at `/service?wsdl`:
+
+```bash
+paged ids serve -port 18383
+```
+
+A `scriptFile` is a path from the folder the server was started in, written with a
+leading slash (`/card.jsx`); scripts read and write files in that folder only. The
+server listens on this machine alone unless `--bind` says otherwise.
+`paged ids serve -help` lists InDesign Server's own flags and what each one does here.
+
 ## What to check before you move a workflow
 
 - **Fonts.** The bundled face is a fallback, so text in families that are neither
@@ -197,8 +235,10 @@ is more instances behind a load balancer.
   text overflowed in `overset`. In the editor, paged.data also lists overset text,
   missing or low-resolution pictures and empty values in the Problems panel
   (experimental).
-- **Scripts.** Plan the port from ExtendScript as a rewrite; the
-  [scripting reference](/docs/paged/scripting) lists every function and path.
+- **Scripts.** Run a copy of each script with `paged ids run <script.jsx>` and look
+  at what it reports ([below](#your-indesign-scripts)). Where the object model stops,
+  port that part to `paged.*`; the [scripting reference](/docs/paged/scripting) lists
+  every function and path.
 
 ## Related
 
@@ -207,7 +247,7 @@ is more instances behind a load balancer.
 - [Scripting with paged.\*](/docs/paged/scripting) — the API the scripts above use.
 - [paged generate](/docs/paged/cli/generate) and
   [preflight and package](/docs/paged/cli/preflight-and-package) — batches,
-  checks and print handoff.
+  checks and print handoff from the command line.
 - [paged.data](/docs/paged/plugins/data) — bindings, record flow and Data Merge.
 - [paged.server](/docs/paged/repos/editor-server) — the remote whose headless
   lane runs the engine service.
@@ -226,7 +266,8 @@ describe compatibility and the jobs compared.
 
 **Is Paged a drop-in replacement for InDesign Server?**
 No. It does the same kinds of job with its own command line, engine service and
-JavaScript API. Templates move as IDML; scripts are rewritten.
+JavaScript API. Templates move as IDML; a script runs as it is only where Paged
+supports every member it uses, and the rest is rewritten.
 
 **Does it run on Linux and in containers?**
 The engine is a Rust program with no desktop dependency. paged.server's headless
