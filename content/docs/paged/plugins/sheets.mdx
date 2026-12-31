@@ -6,7 +6,7 @@ diataxis: explanation
 status: draft
 owner: paged-docs
 describes: [sheet]
-reviewed: "2026-12-30"
+reviewed: "2026-12-31"
 ---
 
 **In short:** `paged.sheet` is a full spreadsheet engine in Rust/WASM that lives
@@ -53,6 +53,9 @@ lowers to native `<Table>` content and is editable in-frame.
 - On `main`, for the release after 0.90.0: a range longer than its page goes on over
   pages the engine adds, as a Word document's text does. One placement puts its
   first 10,000 rows on pages and says so; the workbook keeps every row.
+- Also on `main`, for the release after 0.90.0: workbooks without the editor. The command
+  line, scripts, jobs and MCP open an Excel, OpenDocument or CSV file, place a range or a
+  chart, change cells with the recalculation that follows, and write the workbook back.
 - Not there: pivot tables, slicers and macros are kept in the file and not run, and
   `.xlsb` and `.xls` files are not read.
 
@@ -60,7 +63,7 @@ lowers to native `<Table>` content and is editable in-frame.
 
 Rust crates in the engine's Cargo workspace (`sheet-core`, `sheet-parser`,
 `sheet-calc`, `sheet-fn`, `sheet-format`, `sheet-xlsx`, `sheet-lower`,
-`sheet-grid`, `sheet-chart`, `sheet-js`) plus a TS bundle; a coverage gate
+`sheet-grid`, `sheet-chart`, `sheet-file`, `sheet-js`) plus a TS bundle; a coverage gate
 requires every function to have a test.
 
 ## Capability state

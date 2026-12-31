@@ -6,29 +6,35 @@ diataxis: explanation
 status: draft
 owner: paged-docs
 describes: [plugin-publish, plugin-pdf]
-reviewed: "2026-10-23"
+reviewed: "2026-12-31"
 ---
 
 **In short:** `paged.publish` is how foreign formats enter and leave paged. Its
 IDML importer and exporter carry InDesign packages in and out, and an unchanged
 package comes back identical to the byte. Its PDF plugin turns a PDF into a native
-document: pages, vectors with their colours mapped to swatches, images, and (in
-development) text rebuilt into editable paragraphs.
+document: pages, vectors with their colours mapped to swatches, images, and text
+rebuilt into editable paragraphs.
 
 ## What it does
 
 - IDML import through the engine's native-document door, and IDML export, as
   typed commands scripts can call.
 - PDF export and its preflight as typed commands, with every option of the
-  Export dialog — bookmarks and tagged PDF included; every PDF the Node command
-  line writes goes through it, and `paged preflight` runs its checks
-  ([paged.publish commands](/docs/paged/commands/publish)).
+  Export dialog — bookmarks and tagged PDF included
+  ([paged.publish commands](/docs/paged/commands/publish)). The PDF itself is written by
+  the engine, for the dialog as for `paged export`.
 - A corpus sweep that checks every package in the test corpus survives a round
   trip unchanged.
-- PDF reading with PDFium: vectors and colours become native shapes and
-  swatches, and images decode whatever their filter chain.
-- In development: opening a PDF in the editor end to end, and rebuilding its
-  positioned glyphs into paragraphs of styled runs for editing.
+- PDF reading: vectors and colours become native shapes and swatches, images decode
+  whatever their filter chain, and text comes back as text. In 0.90.0 the editor does
+  this, with PDFium: a paragraph per printed line, and the pages as pictures where it
+  cannot rebuild them.
+- On `main`, for the release after 0.90.0: one reader in Rust instead, the same in the
+  editor, on the command line, in scripts, jobs and MCP. It gives threaded text with
+  paragraph and character styles, master pages, pictures and the PDF's comments, and
+  opens Illustrator files through the PDF they carry. A PDF names its fonts but holds
+  only parts of them: without them installed, the text sets in a stand-in face and a
+  frame may run over. A file it cannot read is refused with the reason.
 
 ## How it's built
 
