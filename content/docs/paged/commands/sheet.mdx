@@ -6,7 +6,7 @@ diataxis: reference
 status: draft
 owner: paged-docs
 describes: [sheet]
-reviewed: "2026-12-30"
+reviewed: "2026-12-31"
 ---
 
 **Put a workbook on the page, and change it, without the grid.**
@@ -16,7 +16,8 @@ ids `media.paged.sheet.command.<name>`. The workbook is
 `plugin:media.paged.sheet/workbook/main`; one workbook is stored per document,
 and importing another replaces it. A range is written `Sheet!A1:B9` (quote a
 sheet name with spaces: `'My Sheet'!A1`). How to call them:
-[Module commands](/docs/paged/commands).
+[Module commands](/docs/paged/commands). On `main`, for the release after 0.90.0,
+they run without the editor as well.
 
 ## `place` — a range, a name or a print area on the page
 
@@ -50,14 +51,14 @@ The result is `{ frame, frames }`, each a `textFrame:<id>` address.
 
 ```bash
 # a window onto the sheet, fixed size, from A2, headings and gridlines printed
-paged-node invoke book.paged media.paged.sheet.command.place \
+paged invoke book.paged media.paged.sheet.command.place \
   '{"ref":"book!A1:B4","sizing":"fixed","box":{"width":200,"height":60},"view":{"topLeft":"A2","lock":true},"print":{"headings":true,"gridlines":true}}' \
-  -o placed.paged --plugins=@paged-media/sheet
+  -o placed.paged
 
 # across a chain of linked frames, the header row repeated
-paged-node invoke book.paged media.paged.sheet.command.place \
+paged invoke book.paged media.paged.sheet.command.place \
   '{"ref":"book!A1:B4","chain":"textFrame:u2a","repeatHeaderRows":1}' \
-  -o placed.paged --plugins=@paged-media/sheet
+  -o placed.paged
 ```
 
 ## `deleteChart`
@@ -93,19 +94,19 @@ remove the edge. Column and row indices are **0-based** (`first: 1` is column B,
 custom size. Each write is one undo step; a write that changes nothing adds none.
 
 ```bash
-paged-node invoke book.paged media.paged.sheet.command.importCsv \
-  '{"text":"name,qty\nApples,12\nPears,3\nFigs,7\n","name":"book.csv"}'
-paged-node invoke book.paged media.paged.sheet.command.setBorders \
-  '{"range":"book!A3:B4","edges":"bottom","style":"double"}'
-paged-node invoke book.paged media.paged.sheet.command.setColumnWidth \
-  '{"sheet":"book","first":1,"size":18}'
+paged invoke book.paged media.paged.sheet.command.importCsv \
+  '{"text":"name,qty\nApples,12\nPears,3\nFigs,7\n","name":"book.csv"}' -o book.paged
+paged invoke book.paged media.paged.sheet.command.setBorders \
+  '{"range":"book!A3:B4","edges":"bottom","style":"double"}' -o book.paged
+paged invoke book.paged media.paged.sheet.command.setColumnWidth \
+  '{"sheet":"book","first":1,"size":18}' -o book.paged
 ```
 
 The sheet's other typed commands — `newWorkbook`, `addSheet`, inserting and
 deleting rows and columns, `fillDown`, `fillRight`, `clearCells`, `sortRange`,
-`findInSheet`, `findReplace`, `lowerToFrame`, `lowerChartToFrame`,
-`sheetFromDataset`, `publishDataset` — are listed with their schemas by
-`paged-node commands --owner media.paged.sheet`.
+`findInSheet`, `findReplace`, `lowerToFrame`, `lowerChartToFrame` — are listed by
+`paged ops`. `sheetFromDataset` and `publishDataset` exchange data with the Data
+panel's session and need the editor.
 
 ## Limits
 

@@ -5,7 +5,7 @@ tier: intermediate
 diataxis: reference
 status: draft
 owner: paged-docs
-reviewed: "2026-10-23"
+reviewed: "2026-12-31"
 ---
 
 **A field swaps content, not design.**
@@ -68,8 +68,9 @@ its own: a module field is never a way around the policy. A refused value is
 answered in one sentence the form shows next to the field. The engine lists a
 module field in `templateFields` without a value and refuses it in
 `setTemplateFields` ("a module field is set through its module"); the editor's
-template form and [`paged template`](/docs/paged/cli/template) route it to its
-module instead.
+template form and [`paged template`](/docs/paged/cli/template) route it to its module
+instead ([which of the two commands](/docs/paged/cli/template) does in 0.90.0), and on
+`main` scripts, jobs and MCP do too.
 
 The form shows the control the kind declares: text (one line or several), a
 number, a choice, a toggle, a picture, or a table.
@@ -94,6 +95,7 @@ number, a choice, a toggle, a picture, or a table.
 | web | `media.paged.web.value` | `{ name }` | text | a web frame's `{{doc.<key>}}` value, as text |
 | web | `media.paged.web.source` | `{ lane }` | text, several lines | the frame's HTML (sanitised) or CSS |
 | web | `media.paged.web.cssVar` | `{ name, allowed? }` | choice, else text | a CSS custom property |
+| pdf | `media.paged.pdf.page` | `{ allowed?, frame? }` | number, else choice | which page of a placed PDF the frame shows |
 | data | `media.paged.data.record` | `{ query, label? }` | choice | which record of a query fills the document |
 | data | `media.paged.data.bindingValue` | `{ binding }` | follows the bound property | a binding's value, pinned so a refresh keeps it |
 | data | `media.paged.data.dataSet` | `{ allowed? }` | choice | which captured data set the document shows |
@@ -103,8 +105,7 @@ number, a choice, a toggle, a picture, or a table.
 a permission granted document-wide in today's engine: a sheet field and a slide's
 visibility need `document.metadata`, text on a path needs `text.edit`, and a
 chart's source needs adding and deleting items; the field reports when it lacks
-one. The publish module (PDF) has no field kind yet: which page of a placed PDF
-a frame shows is planned. Each module's own documentation in the repository
+one. Each module's own documentation in the repository
 lists its limits (a table cell, a header or a picture in a `.docx` document cannot
 be a field yet, for example).
 

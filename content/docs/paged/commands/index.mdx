@@ -1,6 +1,6 @@
 ---
 title: Module commands
-description: The typed commands the built-in modules offer — one id and one argument schema, run the same way from a script, an extension and the Node command line.
+description: The typed commands the built-in modules offer — one id and one argument schema, run the same way from the editor, a script, an extension, the command line, a job and an MCP client.
 tier: intermediate
 diataxis: reference
 status: draft
@@ -12,22 +12,27 @@ reviewed: "2026-12-31"
 
 **In short:** every built-in module contributes **typed commands** — an id, an
 argument schema and a result — to the host's object model. The editor's own
-panels and menus run them, and so can three other callers, with the same checks
+panels and menus run them, and so can every other surface, with the same checks
 and the same undo steps:
 
 | Caller | How |
 |---|---|
-| A [script](/docs/paged/scripting) | `JSON.parse(await paged.invoke(id, args))`; `paged.commands(owner?)` lists them. |
+| A [script](/docs/paged/scripting), wherever it runs | `JSON.parse(await paged.invoke(id, args))`; `JSON.parse(await paged.commands(owner?))` lists them. |
 | An [extension](/docs/paged/plugin-sdk) | `await host.objects.invoke(id, args)`; `host.objects.commands()` lists them. |
-| The [Node command line](/docs/paged/cli/npm#plugins) | `paged-node invoke <doc> <id> '<json>'`; `paged-node commands [doc] --owner <pluginId>` lists them. |
+| The [command line](/docs/paged/cli) | `paged invoke <doc> <id> '<json>'`; `paged ops` lists them. |
+| `paged serve`, jobs and [`paged mcp`](/docs/paged/cli/npm#paged-mcp-the-engine-for-agents) | a script's `paged.invoke`, as above. |
 
-The commands on these pages are in 0.90.0 unless a page says otherwise. A
-module's commands exist only where its bundle is loaded: the editor loads every
-built-in module; the Node command line loads the bundles named with `--plugins`
-(in a checkout of [`paged-media/paged`](https://github.com/paged-media/paged)
-the modules are workspace packages; they are not published on npm). `paged`, the
-engine's own command line, does not load them: its `paged invoke` runs the engine's
-operations, and a script run there (`paged script`) has no host for `paged.invoke`.
+The command line, jobs, `paged serve` and MCP run them on `main`, for the release
+after 0.90.0. No editor and no plug-in is loaded for it: the modules' commands are
+part of the program. A few need the open editor, because they act on a caret, open a
+dialog or ask the GPU. Those are listed with the rest, and called anywhere else they
+are refused with the reason.
+
+In 0.90.0 a module's commands exist only where its bundle is loaded: in the editor,
+and in `paged-node` with `--plugins`. The bundles are not on npm, so that takes a
+checkout of [`paged-media/paged`](https://github.com/paged-media/paged), where they
+are workspace packages: `paged-node invoke <doc> <id> '<json>'
+--plugins=@paged-media/sheet`, and `paged-node commands` to list them.
 
 ## Ids and arguments
 
@@ -44,10 +49,12 @@ A command id is the module's plugin id and the command's name:
 | [paged.publish](/docs/paged/commands/publish) | `media.paged.publish.<name>` |
 
 The engine's own operations are typed commands too (`core.<op>`), one per
-catalog operation. `paged-node commands --text` prints each command's arguments
-(`targets: list of ref to frame (JSON), widths: list of length …`); give lengths as numbers in points. A field with a default may
-be left out. Arguments are checked against the schema before the command runs,
-so a misspelled field or a wrong type is refused with the field's path.
+catalog operation. `paged ops` prints one line per command: its id, its title
+and, for one that needs the editor, why. The argument schemas are in
+`JSON.parse(await paged.commands('media.paged.sheet'))`. Give lengths as
+numbers in points. A field with a default may be left out. Arguments are
+checked against the schema before the command runs, so a misspelled field or a
+wrong type is refused with the field's path.
 
 Objects are named by **address**, the same grammar `paged-node get` and `paged.set`
 take: `textFrame:u12`, `page:#1`, `plugin:media.paged.sheet/workbook/main`.
@@ -55,28 +62,31 @@ take: `textFrame:u12`, `page:#1`, `plugin:media.paged.sheet/workbook/main`.
 ## Bytes
 
 A file going in (an image, a workbook, a deck) is an argument of kind `bytes`.
-JSON cannot carry bytes, so the Node command line reads them from a file:
+JSON cannot carry bytes, so the command line reads them from a file, or takes
+them as base64 text:
 
 ```bash
-# add --plugins=@paged-media/sheet; the three say the same
-paged-node invoke book.paged media.paged.sheet.command.importXlsx '{"bytes":"@book.xlsx"}'
-paged-node invoke book.paged media.paged.sheet.command.importXlsx '{"bytes":{"$file":"book.xlsx"}}'
-paged-node invoke book.paged media.paged.sheet.command.importXlsx '{"bytes":{"base64":"UEsDB…"}}'
+paged invoke book.paged media.paged.sheet.command.importXlsx '{"bytes":"@book.xlsx"}'
+paged invoke book.paged media.paged.sheet.command.importXlsx '{"bytes":{"$file":"book.xlsx"}}'
+paged invoke book.paged media.paged.sheet.command.importXlsx '{"bytes":{"base64":"UEsDB…"}}'
+paged invoke book.paged media.paged.sheet.command.importXlsx '{"bytes":"UEsDB…"}'
 ```
 
 A command that answers bytes (an exported file) is written with
-`--result-out <file>`: the result itself, or its one `bytes` field. An extension
-passes and receives a `Uint8Array`.
+`--result-out <file>`: the result itself, or its one `bytes` field. A script
+passes and receives bytes as base64 text, an extension as a `Uint8Array`.
 
 ## Results, refusals and undo
 
-`paged-node invoke` prints `{ command, applied, result, saved, wrote }`. In 0.90.0 it
-writes the document back unless `--no-save` or `-o` says otherwise; on `main` it writes
-only the file `-o` names. A refused command
-— its arguments do not fit, or what it acts on cannot take it — prints
-`{ applied: false, error }` and exits `1`; in a script or an extension the
-promise rejects with the message, which starts with a code such as
-`invalidValue:` or `failed:`.
+`paged invoke` prints the command's result as JSON. The document is written
+only where `-o` names a file, which may be the document itself. A refused
+command (its arguments do not fit, or what it acts on cannot take it) prints
+`Error: <reason> (<code>)`, exits `1` and writes nothing. In a script or an
+extension the promise rejects; the error's `code` is the same word, such as
+`invalidValue`, `unknownAddress` or `failed`.
+
+`paged-node invoke` prints `{ command, applied, result, saved, wrote }`, and in 0.90.0
+it writes the document back unless `--no-save` or `-o` says otherwise.
 
 Each command that changes the document is **one undo step** unless its page
 says otherwise, and the [template policy](/docs/paged/templates/permissions-and-roles)
@@ -100,8 +110,8 @@ await host.objects.invoke('media.paged.draw.command.widthProfile', {
 ```
 
 ```bash title="From the command line"
-paged-node invoke drawing.paged media.paged.draw.command.widthProfile \
-  '{"targets":["polygon:u1f"],"widths":[0,8,0]}' --plugins=@paged-media/draw
+paged invoke drawing.paged media.paged.draw.command.widthProfile \
+  '{"targets":["polygon:u1f"],"widths":[0,8,0]}' -o drawing.paged
 ```
 
 ## Related

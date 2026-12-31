@@ -6,7 +6,7 @@ diataxis: reference
 status: draft
 owner: paged-docs
 describes: [image]
-reviewed: "2026-12-30"
+reviewed: "2026-12-31"
 ---
 
 **Filter part of a picture on a server, with the kernels the editor runs on the GPU.**
@@ -17,7 +17,8 @@ run headless as well as in the editor. An image is
 `plugin:media.paged.image/image/<frameId>` and a layer
 `plugin:media.paged.image/layer/<frameId>/<layerId>`; regions, crops, polygon
 points and sizes are in **image pixels**, whole numbers. Each command is one
-undo step. How to call them: [Module commands](/docs/paged/commands).
+undo step. How to call them: [Module commands](/docs/paged/commands). The examples are
+`paged` on `main`, for the release after 0.90.0.
 
 ## `filterRegion`
 
@@ -61,33 +62,31 @@ original pixels, and a pixel with no coverage is never written.
 
 ```bash
 # invert a rectangle
-paged-node invoke photo.paged media.paged.image.command.filterRegion \
+paged invoke photo.paged media.paged.image.command.filterRegion \
   '{"layer":"plugin:media.paged.image/layer/urect/1","params":{"invert.enabled":true},"region":[1,2,4,6]}' \
-  -o filtered.paged --plugins=@paged-media/image
+  -o filtered.paged
 
 # everything but an inner rectangle: the inner polygon cuts a hole
-paged-node invoke photo.paged media.paged.image.command.filterRegion \
+paged invoke photo.paged media.paged.image.command.filterRegion \
   '{"layer":"plugin:media.paged.image/layer/urect/1","params":{"invert.enabled":true},
     "mask":{"polygons":[[[0,0],[8,0],[8,6],[0,6]],[[2,1],[6,1],[6,4],[2,4]]],"fillRule":"evenodd"}}' \
-  -o filtered.paged --plugins=@paged-media/image
+  -o filtered.paged
 
 # a coverage mask from a file
-paged-node invoke photo.paged media.paged.image.command.filterRegion \
+paged invoke photo.paged media.paged.image.command.filterRegion \
   '{"layer":"plugin:media.paged.image/layer/urect/1","params":{"gaussianBlur.sigma":2},"mask":{"alpha":"@mask.bin"}}' \
-  -o filtered.paged --plugins=@paged-media/image
+  -o filtered.paged
 ```
 
-**Without a GPU.** In the editor the filter runs on the GPU. Headless — the Node
-command line, the SDK's headless host — it runs on CPU twins of the same
-kernels, which ship with the module and are held to each kernel's GPU
-tolerance; the two paths agree within one 8-bit level per channel, masked or
-not. Among these commands only `filterRegion` has this CPU path: adjustment
-previews, other filters, painting and composites of several layers still need a
-GPU, and a stack whose composite is not yet drawn is marked `pending` until an
-editor draws it. The module's image actions, which other modules chain (such as
-paged.data's picture columns), resize, fit and straighten-crop on a CPU
-resampler in every realm, so they give the same pixels in the editor and
-headless.
+**Without a GPU.** In the editor the filter runs on the GPU. Everywhere else it
+runs on CPU twins of the same kernels, held to each kernel's GPU tolerance; the
+two paths agree within one 8-bit level per channel, masked or not. The commands
+that change a picture's size or place, its layers and its masks need no GPU
+either. Painting and the previews of the panels do, and a stack whose composite
+cannot be drawn here is marked `pending` until an editor draws it. The module's
+image actions, which other modules chain (such as paged.data's picture columns),
+resize, fit and straighten-crop on a CPU resampler in every realm, so they give
+the same pixels in the editor and headless.
 
 **Selections.** In the editor, `selection: true` filters within the frame's
 selection — the live one, or the one the session kept when that frame's image
@@ -113,5 +112,10 @@ outside the canvas (`the region must lie inside the 8×6 canvas`).
 | `applyAdjustment` | `image`, `params`, `name?` | Adds one adjustment layer with those parameters. |
 
 A stack holding a smart object is turned, flipped or resized only in the editor.
-A command that acts on the editor's open image, run where none is open, is
-refused with `unmapped:` and the reason.
+
+On `main`, for the release after 0.90.0, layers and masks are commands that run
+without the editor as well: `addLayer`, `addLayerMask`, `addLayerMaskHideAll`,
+`convertLayerToSmart` and `replaceLayerPixels`, which takes the new pixels as a
+picture's bytes. `paged ops` lists them, and says of every command that acts on
+the image open in the editor (its menus, dialogs and tools) why it is refused
+anywhere else.

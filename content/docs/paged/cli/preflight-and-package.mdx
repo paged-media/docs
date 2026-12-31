@@ -46,15 +46,37 @@ A rule that this document cannot be checked by is listed as `unchecked`, with wh
 
 <Callout type="warn">
 In 0.90.0 `paged preflight` exits 0 even when it finds an error, so a script has to read
-`errors` in the `--json` answer. On `main`, `--strict` makes an error exit 1, and there
-are more profiles: `print` (a printer's requirements, or your own with `--spec`),
-`design` and `contract`.
+`errors` in the `--json` answer. On `main`, `--strict` makes an error exit 1.
 </Callout>
 
 `paged` looks for linked files where the link says, beside the document, in its `Links/`
 folder, and in every `--link-folder`; `--link-map <from=to>` maps a path from another
 machine. Fonts come from `--fonts`, the document's own `Document fonts/` and the ones
 installed on the machine.
+
+### More profiles
+
+On `main`, for the release after 0.90.0, a document, or a finished PDF, is checked against
+a profile, and the editor's Preflight panel finds the same:
+
+```bash
+paged preflight brochure.paged --profile print --spec printer.json --strict
+paged preflight brochure.pdf --json
+```
+
+| Profile | What it checks |
+|---|---|
+| `basic` (default) | InDesign's [Basic] checks: missing and modified links, missing fonts, overset text; pictures below 150 ppi, pictures that cannot be decoded, and a template's own findings. |
+| `print` | What a printer asks for: output intent, bleed, safety distance, picture resolution, ink limit, thin lines, spot colours. |
+| `contract` | The output contract saved with the document. |
+| `design` | How the text is set: smallest size, contrast, overrides of styles. |
+
+| Option | Meaning |
+|---|---|
+| `--profile <name>` | The profile; `print` is the default when `--spec` is given. |
+| `--spec <file>` | The printer's specification as JSON: `outputIntent`, `bleedPt`, `safetyPt`, `minPpi`, `errorPpi`, `inkLimitPct`, `minLinePt`, `spotColors`. What it leaves out is as for sheet-fed offset on coated paper. |
+| `--strict` | Exit `1` when there is an error. Without it the exit code is `0` whatever is found. |
+| `--json` | The report as JSON: `ok`, `errors`, `warnings`, `findings` and the state of each rule. |
 
 ### The PDF exporter's checks
 
@@ -105,7 +127,8 @@ needs no plugin.
 
 **Links.** Each link's file is the bytes the document holds, or else the file the link
 names, found where it says, beside the document or in its `Links/`. A link that resolves
-to neither is reported `missing`.
+to neither is reported `missing`. On `main`, a file found in a `--link-folder` is
+collected too.
 
 **Fonts.** An IDML names its fonts but carries none of them, so a face is collected from
 the files you give. A face whose licence restricts embedding (OS/2 `fsType` 2) is listed
@@ -141,8 +164,8 @@ you left them out. `lost` lists what the IDML export could not carry.
 ## Related
 
 - [The paged command from npm](/docs/paged/cli/npm) — installing and running it.
-- [paged.publish commands](/docs/paged/commands/publish) — `exportPdf` and
-  `preflight` as typed commands.
+- [paged.publish commands](/docs/paged/commands/publish) — `exportPdf` and the
+  PDF exporter's own checks as typed commands.
 - [Coming from Adobe InDesign Server](/docs/paged/use-cases/indesign-server) —
   preflight and packaging among the other server jobs.
 - On paged.media: [the automation server](https://paged.media/indesign-server/).

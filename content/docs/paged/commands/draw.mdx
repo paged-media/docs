@@ -13,8 +13,10 @@ reviewed: "2026-12-31"
 
 **In short:** nearly every command of [paged.draw](/docs/paged/plugins/draw) has
 a typed twin with the same id, `media.paged.draw.command.<name>` (the few left over
-only open a panel). A command acts on its `targets` — it selects them first
-and runs the menu's own code — and is one undo step. Lengths are numbers in points;
+only open a panel). A command acts on the `targets` it is given and is one undo
+step. Most run without the editor too (on `main`, for the release after 0.90.0):
+from the command line, a script, a job or an MCP client, where the targets have
+to be named, because nothing is selected there. Lengths are numbers in points;
 points on the page are `[x, y]` in page points.
 How to call them: [Module commands](/docs/paged/commands).
 
@@ -31,7 +33,7 @@ gesture is now an argument, so a script or the command line can cut.
 | `joinScrub` | `targets`, `page`, `path`, `tolerance` | The Join tool: a scrub over a gap joins two open ends, over one path's ends closes it. |
 | `pathErase` | `targets`, `page`, `path`, `width` | The Path Eraser: removes the part of a stroke the scrub covers. |
 | `reshapeAt` | `targets`, `point`, `to`, `radius`, `tolerance` | The Reshape tool: drags the contour at `point` to `to`, with a falloff of `radius`. |
-| `shaperStroke` | `targets`, `page`, `path` | The Shaper: a freehand line, rectangle, ellipse, triangle or polygon drawn clean; a scribble over shapes merges or punches out regions. |
+| `shaperStroke` | `targets`, `page`, `path` | Editor only. The Shaper: a freehand line, rectangle, ellipse, triangle or polygon drawn clean; a scribble over shapes merges or punches out regions. |
 
 A cut that changes nothing fails with the reason (`failed: …`).
 
@@ -50,8 +52,8 @@ The distortion tools as data, each artwork change one undo step:
 | `moveOnPerspective` | `targets`, `from`, `to` | Moves attached artwork along its plane. |
 | `drawOnPerspective` | `page`, `shape: "rectangle" \| "ellipse"`, `from`, `to` | Draws a shape on the active plane. |
 
-The grid is a view setting: its edits take no undo step, and artwork attached to
-it does not follow a later grid edit. A Puppet Warp's pins do not outlast the
+The grid is a setting of the view. It is saved with the document, its edits take
+no undo step, and artwork attached to it does not follow a later grid edit. A Puppet Warp's pins do not outlast the
 command.
 
 ## The width profile
@@ -65,12 +67,9 @@ and a call that outlines nothing fails with the reason. The result is
 `{ outlined: n }`.
 
 ```bash
-paged-node invoke drawing.paged media.paged.draw.command.widthProfile \
-  '{"targets":["polygon:u1f"],"widths":[0,8,0]}' --plugins=@paged-media/draw
-```
-
-```json
-{ "command": "media.paged.draw.command.widthProfile", "applied": true, "result": { "outlined": 1 }, … }
+paged invoke drawing.paged media.paged.draw.command.widthProfile \
+  '{"targets":["polygon:u1f"],"widths":[0,8,0]}' -o drawing.paged
+# prints { "outlined": 1 }
 ```
 
 In the editor, the Path Options panel's **Width profile** section types a
@@ -119,15 +118,16 @@ All take `targets` (a list of frame addresses) unless noted.
 | Symbols | `defineSymbol { name, registration }`, `placeSymbolInstance { symbol, x, y }`, `redefineSymbol { symbol }`, `replaceSymbol { symbol }`, `symbolOptions { symbol, name, nineSlice }`, `breakSymbolLink`, `resetSymbolTransform`, `renameSymbol`, `deleteSymbol` |
 | Live paint | `makeLivePaintGroup { name }`, `fillLivePaintFace { group, faces, fill }`, `regenerateLivePaint`, `selectLivePaintFaces`, `deleteLivePaintFace`, `releaseLivePaint`; after 0.90.0, on `main`: `paintLivePaintEdge { group, edges, stroke, weight }`, `setLivePaintGapSize { group, size }`, `closeLivePaintGap { group, gap }` |
 | Type on a path | `attachTextToPath { story, pathTypeAlignment, flipPathEffect }`, `detachTextFromPath` |
-| Select same | `selectSameFill`, `selectSameStroke`, `selectSameStrokeWeight { tolerance }`, `selectSameOpacity`, `selectSameBlendMode`, `selectSameAppearance`, `selectSameGraphicStyle`, `selectSameSymbolInstance`, `selectSameShapeKind`, `globalEdit { tolerance, anySize }` — each answers the selection |
+| Select same | `selectSameFill`, `selectSameStroke`, `selectSameStrokeWeight { tolerance }`, `selectSameOpacity`, `selectSameBlendMode`, `selectSameAppearance`, `selectSameGraphicStyle`, `selectSameSymbolInstance`, `selectSameShapeKind`, `globalEdit { tolerance, anySize }` — each answers the selection. Editor only |
 | Shapes | `insertArc`, `insertSpiral`, `insertRectGrid`, `insertPolarGrid`, `insertFlare` — the generators' full parameters |
 | Patterns, repeats, blends, objects on a path | `makePatternFromSelection`, `savePatternSwatch { pattern, name }`, `makeRadialRepeat`, `makeGridRepeat`, `makeMirrorRepeat`, `blendSelected`, `makeObjectsOnPath`, and per recipe its update, select, expand and release |
 | Color | `recolorArtwork { mode, rule, … }` |
 | Image trace and rasterize | `imageTrace` with the tracer's full option set, `retraceImage`, `rasterize { ppi, background }` |
-| Generate | `textToVector { prompt, route }`, `generativeRecolor { prompt }` — through the host's AI and image-model doors; no model ships with the module |
+| Generate | `textToVector { prompt, route }`, `generativeRecolor { prompt }` — through the host's AI and image-model doors; no model ships with the module. Editor only |
 
-`paged-node commands --owner media.paged.draw --text --plugins=@paged-media/draw` lists
-each with its exact argument schema.
+`paged ops` lists them all and says of each editor-only command why it is one.
+`JSON.parse(await paged.commands('media.paged.draw'))` in a script has the exact
+argument schemas.
 
 **Moved to the editor.** The Pathfinder, the dash and corner presets, the
 appearance stack's add, clear, remove and move, Reflect and Transform Again and

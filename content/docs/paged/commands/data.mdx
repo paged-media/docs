@@ -6,16 +6,17 @@ diataxis: reference
 status: draft
 owner: paged-docs
 describes: [data]
-reviewed: "2026-12-30"
+reviewed: "2026-12-31"
 ---
 
 **Data publishing without the panels.**
 
 **In short:** [paged.data](/docs/paged/plugins/data)'s typed commands have ids
-`media.paged.data.<name>`. The Node command line's `apply`, `merge` and
-[`generate`](/docs/paged/cli/generate) call exactly these and nothing else, so a
-script or an extension can do what those verbs do. How to call them:
-[Module commands](/docs/paged/commands).
+`media.paged.data.<name>`. They run in the editor and without it (on `main`, for
+the release after 0.90.0), so a script, a job or an extension can do what the
+Data panel does. The command line also has verbs of its own for the common
+steps, `paged data apply`, `paged data merge` and the rest of `paged data`. How to
+call a command: [Module commands](/docs/paged/commands).
 
 paged.data reads records into the SQL store inside its engine (Turso, so a query
 is SQLite's dialect). Its objects are addressed
@@ -44,10 +45,9 @@ await paged.batch([{ op: 'create', kind: 'plugin:media.paged.data/query', handle
 ```
 
 ```bash
-paged-node invoke card.paged media.paged.data.importSource \
-  '{"bytes":"@products.csv","fileName":"products.csv","name":"products"}' \
-  --plugins=@paged-media/data
-# result: { "source": "products", "format": "csv" }
+paged invoke card.paged media.paged.data.importSource \
+  '{"bytes":"@products.csv","fileName":"products.csv","name":"products"}' -o card.paged
+# prints { "format": "csv", "source": "products" }
 ```
 
 ## Bindings
@@ -109,9 +109,8 @@ repeats the template page and fills each copy, answering
 refuses the whole run, with each problem listed.
 
 ```bash
-paged-node invoke card.paged media.paged.data.runCatalogue '{}' -o catalogue.paged \
-  --plugins=@paged-media/data
-# result: { "ok": true, "instances": 3, "records": 3, "undoSteps": 1 }   (0.90.0: 2)
+paged invoke card.paged media.paged.data.runCatalogue '{}' -o catalogue.paged
+# prints { "ok": true, "instances": 3, "records": 3, "undoSteps": 1 }   (0.90.0: 2)
 ```
 
 ## Inspection
@@ -124,8 +123,10 @@ These change nothing:
 | `refreshDiff` | — | Per binding, `{ binding, change: "changed" \| "unchanged" \| "added" \| "removed", before?, after? }` |
 | `previewRecordFlow` | `binding` | `{ total, blocks }` for a record-flow binding |
 
-`paged-node commands --owner media.paged.data` lists the rest (data sets,
-variables and their libraries, `refresh`, `exportDataMergeTemplate`).
+`paged ops` lists the rest (data sets, variables and their libraries, `refresh`,
+`exportDataMergeTemplate`). Only the command that opens the Bindings panel needs
+the editor; a merge into a new document and saving the exported merge template
+belong to it too.
 
 Record status, data issues, picture columns and transforms are not typed
 commands: other modules and extensions reach them through the plugin SDK's data

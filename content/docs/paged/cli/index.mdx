@@ -1,6 +1,6 @@
 ---
 title: Command line (paged)
-description: The `paged` binary — open, author, render, export and verify documents from a shell, driving the same typed engine door the editor's worker uses. Generated from the binary's own parser.
+description: The `paged` binary — open, author, render, export and verify documents from a shell, through the application host they share with scripts, jobs and the HTTP service. Generated from the binary's own parser.
 tier: intermediate
 diataxis: reference
 status: published
@@ -28,18 +28,25 @@ cd engine/core && cargo build --release -p paged-cli      # → target/release/p
 
 ## Why it is the same engine
 
-`paged` drives **`WorkerCore::dispatch`** — the typed door the editor's worker
-uses, the same match arms and the same model calls, with no JSON in between. So
-the CLI cannot apply a mutation the editor cannot, or load a document with
-options the editor cannot express, and it inherits fonts, colour management, PDF
-export, the container-parts door, scripting and undo without reimplementing any
-of them.
+One application host opens, links, fills, renders and exports a document, whoever
+asks: `paged` on the command line, a [script](/docs/paged/scripting) it runs, a job and
+`paged serve`; on `main`, for the release after 0.90.0, also
+[`paged mcp`](/docs/paged/cli/npm#paged-mcp-the-engine-for-agents) and `paged session`.
+Below it, one engine changes, draws and writes documents for them and for the
+editor. An edit made here is the editor's own operation, and a file written here is
+the file the editor writes.
 
 That is the parity contract. On top of it, `paged` reads linked files from the disk:
 from the path the link names, the document's folder and its `Links/`, every
 `--link-folder`, or a path mapped with `--link-map`. `paged links list <doc>` says
 where each link resolves and which are missing. The editor in the browser has no disk
 to read, so there a picture arrives as bytes.
+
+On `main`, for the release after 0.90.0, the built-in modules are part of it: `paged`
+opens Word, PowerPoint, Excel, OpenDocument, CSV, PDF, HTML and picture files, runs
+the modules' [commands](/docs/paged/commands) and writes `.docx`, `.pptx`, `.xlsx`
+and `.csv` files. What stays with the editor is what needs its window: tools,
+panels, dialogs, and the few commands `paged ops` marks *in the editor only*.
 
 ## Fonts and colour: the ordering rule
 
@@ -63,6 +70,11 @@ those out). Text whose family is in none of them is set in **Inter**, which the 
 carries; `paged fonts <doc>` lists what serves each face. `--no-default-font` goes
 without a fallback: such text is then not set, its place on the page stays empty, and
 the command says so on stderr.
+
+On `main`, for the release after 0.90.0, the CMYK profile the document was
+saved with, or the one it declares, is looked up by name among the installed ones, on
+every surface; `--cmyk-profile` names another. Without any, colours are converted by
+formula, and the run says so.
 
 ## The command reference
 

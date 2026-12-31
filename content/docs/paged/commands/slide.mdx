@@ -6,7 +6,7 @@ diataxis: reference
 status: draft
 owner: paged-docs
 describes: [plugin-slide]
-reviewed: "2026-12-30"
+reviewed: "2026-12-31"
 ---
 
 **A deck's slides as objects, and its verbs as commands.**
@@ -14,7 +14,8 @@ reviewed: "2026-12-30"
 **In short:** [paged.slide](/docs/paged/plugins/slide)'s typed commands have ids
 `media.paged.slide.<name>`; its slides, layouts and placeholders are objects at
 `plugin:media.paged.slide/<kind>/<id>`. How to call them:
-[Module commands](/docs/paged/commands).
+[Module commands](/docs/paged/commands). On `main`, for the release after 0.90.0,
+they run without the editor as well, except for the four marked *editor only*.
 
 ## Typed commands
 
@@ -24,7 +25,7 @@ reviewed: "2026-12-30"
 | `duplicateSlide` | `slide` | `{ slide }` — the copy, right after the source. One undo step. |
 | `changeLayout` | `slide?`, `layout` | Puts the slide on another layout. |
 | `insertShape` | `slide`, `prst` (a PowerPoint preset name), `x?`, `y?`, `w?`, `h?` | A live preset shape on the slide. |
-| `importPptx` | `bytes`, `name` | `{ slides, fonts, diagnostics }` |
+| `importPptx` | `bytes`, `name` | `{ slides, fonts, diagnostics }` — *editor only*; anywhere else, open the `.pptx` itself. |
 | `exportPptx` | — | `{ bytes, fileName, diagnostics, notExported }` |
 
 `exportPptx` writes the deck the document was opened from together with the
@@ -39,10 +40,13 @@ shape is written as the deck had it. The file is named after the document
 from a deck is refused.
 
 ```bash
-paged-node invoke pitch.pptx media.paged.slide.duplicateSlide \
-  '{"slide":"plugin:media.paged.slide/slide/<pageId>"}' -o pitch.paged --plugins=@paged-media/slide
-paged-node invoke pitch.paged media.paged.slide.exportPptx '{}' \
-  --result-out pitch.pptx --no-save --plugins=@paged-media/slide
+paged invoke pitch.pptx media.paged.slide.duplicateSlide \
+  '{"slide":"plugin:media.paged.slide/slide/<pageId>"}' -o pitch.paged
+paged invoke pitch.paged media.paged.slide.exportPptx '{}' \
+  --result-out pitch.pptx
+
+# the same through the export verb
+paged export pitch.paged -o pitch.pptx
 ```
 
 ## Animations
@@ -57,7 +61,7 @@ slide; an effect is addressed by its `index` in the slide's list.
 | `setAnimationTiming` | `slide?`, `index`, `start?`, `durationMs?`, `delayMs?`, `repeat?`, `rewind?`, `trigger?` | Retimes one effect. |
 | `moveAnimation` | `slide?`, `from`, `to` | Reorders the effects. |
 | `removeAnimation` | `slide?`, `index` | Removes one effect. |
-| `previewAnimations` | `slide?` | Plays the slide's animations over the canvas, in the editor. |
+| `previewAnimations` | `slide?` | Plays the slide's animations over the canvas; *editor only*. |
 
 Each change is one undo step and is written back to the deck's timing on export.
 
@@ -67,10 +71,12 @@ Each change is one undo step and is written back to the deck's timing on export.
 |---|---|---|
 | `exportPdf` | `layout: "slides" \| "handouts" \| "notes"`, `perPage?` (handouts: 1, 2, 3, 4, 6 or 9), `paper?: "letter" \| "a4"`, `dpi?`, `includeHidden?`, `slides?` | `{ bytes, fileName, pages, replaced }` — `replaced` counts notes characters the PDF's standard font could not draw. |
 | `exportOutline` | `format: "rtf" \| "txt"` | `{ bytes, fileName }` — titles and body text by outline level. |
-| `exportVideo` | `height?`, `fps?`, `secondsPerSlide?`, `useTimings?`, `codec?: "auto" \| "avc" \| "vp9"`, `slides?` | An MP4 with the transitions and animations playing. Needs a browser's video encoder, so it does not run headless. |
+| `exportVideo` | `height?`, `fps?`, `secondsPerSlide?`, `useTimings?`, `codec?: "auto" \| "avc" \| "vp9"`, `slides?` | An MP4 with the transitions and animations playing. Needs a browser's video encoder, so it is *editor only*. |
 | `command.saveAsTemplate` | — | The deck as a `.potx`. |
 | `setCustomShow` | `name`, `slides` (1-based, in play order) | Adds the show, or replaces the one of that name. |
-| `deleteCustomShow`, `playCustomShow` | `name` | — |
+| `renameCustomShow` | `name`, `to` | On `main`, for the release after 0.90.0. |
+| `deleteCustomShow` | `name` | — |
+| `playCustomShow` | `name` | *Editor only*. |
 | `sections` | — | `{ sections: [{ id, name, slides }] }` |
 | `command.addSection` | `name?`, `slide?` (1-based; default the active slide) | Starts a section at that slide. |
 | `renameSection` | `name`, `to` | — |
@@ -82,8 +88,7 @@ to a page, as handouts or as notes pages; the host's own PDF export stays the
 vector one for slides one to a page. Masters, layouts and themes have commands
 too (`layouts`, `renameLayout`, `setPreserve`, `deleteLayout`,
 `insertPlaceholder`, `setPlaceholderStyle`, `themes`, `applyTheme`), and so do
-comments and SmartArt text; `paged-node commands --owner media.paged.slide` lists
-them all with their schemas.
+comments and SmartArt text; `paged ops` lists them all.
 
 ## Slide properties
 

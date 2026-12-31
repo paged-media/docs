@@ -34,6 +34,12 @@ packages (`--plugins=@paged-media/sheet`), their engines built.
 `paged` answers text, and JSON with `--json`; `paged-node` answers JSON, and text with
 `--text`. Exit codes: `0` success, `1` refused or failed, `2` usage.
 
+On `main`, for the release after 0.90.0, `paged` does all of this itself: `kinds` and
+`ingest` are its verbs too, and the built-in modules' fields are listed, filled and
+checked with no module to load, in one undo step with the engine's own fields. Only a
+field of a [plugin](/docs/paged/plugin-sdk) of your own still needs `paged-node template
+… --plugins <a,b>`.
+
 ## `paged template fields <doc>`
 
 Lists the template's fields in form order, each with its definition (name, kind,
@@ -52,22 +58,26 @@ price	module	null
 ```
 
 A module field's value comes from its module: `{"kind":"module","value":"12.50"}` with
-the module loaded in `paged-node`, else `null`.
+the module loaded in `paged-node`, else `null`. On `main` `paged` reads it as well, and
+`null` means that the cell, paragraph or layer is gone.
 
 ## `paged-node template kinds`
 
-Lists the module field kinds the loaded modules offer: each kind's id, the form
-control it declares (text, number, choice, toggle, picture, table) and its
-title.
+Lists the kinds of field the modules offer: each kind's id, the form control it
+declares (text, number, choice, toggle, picture, table) and its title.
 
 ```bash
 paged-node template kinds --text --plugins=@paged-media/sheet
+paged template kinds                     # on main, for the release after 0.90.0
 ```
 
 ```text
+media.paged.pdf.page	number	PDF page
 media.paged.sheet.cell	text	Sheet cell
 media.paged.sheet.range	table	Sheet range
 media.paged.sheet.chartSource	choice	Chart data
+media.paged.data.record	choice	Data record
+…
 ```
 
 ## `paged template fill <template> --values <json|file> -o <out>`
@@ -111,8 +121,8 @@ relative to the working directory:
 }
 ```
 
-Engine values are set first, as one batch; module values follow in the
-template's field order, whatever order they are given in.
+The engine's values are set first, the modules' follow in the template's field
+order, whatever order they are given in. On `main` all of them are one undo step.
 
 ```bash
 paged template fill card.paged --values values.json -o card.pdf
@@ -139,6 +149,9 @@ page items, stories and pages, every readable property including story content.
 blocks); rows a module derives from the session rather than stores in the document (a
 query's record count) are left out. The template, not the submission, is the authority.
 
+On `main` `paged` compares every page as it is drawn, the document behind it and the
+modules' objects. A form that was filled several times is a submission like any other.
+
 ```bash
 paged template check card.paged submitted.paged
 ```
@@ -147,6 +160,8 @@ paged template check card.paged submitted.paged
 - Exit `1`: changed outside the template's fields. `paged` names the pages;
   `paged-node` gives the address of every object that differs (`differences` in the
   JSON).
+  On `main` the JSON of `paged` has `pagesThatDiffer`, `documentDiffers` and
+  `differences`.
 
 ## `paged-node template ingest <doc> -o <out>`
 
@@ -173,9 +188,15 @@ skipped footer: it is on a parent page
 | `--names` | Untagged items with a name become fields too. |
 | `--placeholders` | Plugin placeholders (Data Merge fields) become fields too. |
 
-The JSON output carries `fields` and `skipped` (each skipped tag with its
+With `--json` the answer carries `fields` and `skipped` (each skipped tag with its
 reason). If nothing becomes a field, the command fails with "nothing in the
 document is a field". See [Templates ▸ InDesign](/docs/paged/templates#indesign).
+
+## In a script
+
+On `main`, for the release after 0.90.0, `paged.templateFieldKinds()` lists the
+kinds and `paged.openAsTemplate(options?)` makes the document a template from its
+tags, on every surface that runs [scripts](/docs/paged/scripting).
 
 ## Related
 

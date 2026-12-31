@@ -97,6 +97,19 @@ It serves:
 An agent's writes land on `agent/<run>/…` branches with provenance, for the
 library's owner to merge.
 
+## What the built-in modules need
+
+On `main`, for the release after 0.90.0: nothing. Word, PowerPoint, Excel,
+OpenDocument, CSV, PDF, HTML and picture files open with `paged` as they do in the
+editor, their [module commands](/docs/paged/commands) run with `paged invoke`,
+[template fields](/docs/paged/cli/template) of every module are filled with
+`paged template`, and a [preflight or a package](/docs/paged/cli/preflight-and-package)
+includes what the modules drew. `paged ops` lists the commands and says which
+few need the open editor.
+
+In 0.90.0 `paged` knows the engine's own documents and operations only, and the
+modules' part needs a source checkout and `paged-node`, as below.
+
 ## Plugins
 
 `paged-node` loads a plugin only when you ask for it, because a plugin is code that
@@ -117,12 +130,26 @@ npx paged-node invoke brochure.idml com.example.hello.command.report '{}' \
 plugins, with its arguments; `paged-node invoke` runs one
 ([Module commands](/docs/paged/commands) explains arguments, files and results).
 
-The built-in modules (sheet, draw, image, data, publish, …) are part of the editor
-and are not on npm. A `paged-node` verb that needs one says that it is not loaded:
+In 0.90.0 the built-in modules (sheet, draw, image, data, publish, …) are part of the
+editor and are not on npm. A `paged-node` verb that needs one says that it is not loaded:
 `generate`, `merge` and `apply` need paged.data, `preflight` needs paged.publish.
 `paged data merge`, `paged data apply` and `paged preflight` do these jobs without a
 module. In a checkout of [`paged-media/paged`](https://github.com/paged-media/paged)
 the modules are workspace packages, and `--plugins` names them by package name or path.
+
+On `main`, for the release after 0.90.0, a shared verb without `--plugins` runs the
+native `paged` with the same arguments, and `paged-node mcp` is `paged mcp`. With
+`--plugins`, the native program still opens the files and writes the PDFs, IDML
+files, packages and reports. Four things changed with that:
+
+- A file is written only where `-o` names one. Before, a changing verb saved the
+  document in place.
+- `apply` and `merge` take the arguments of `paged data apply` and
+  `paged data merge`.
+- PDF options have the native names: `--standard` for `--pdf-standard`,
+  `--flattener` for `--pdf-flattener`, and a flag of its own for what `--option`
+  passed.
+- `--no-save`, `--via` and `--core` are gone.
 
 ## The package's other entries
 

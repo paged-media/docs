@@ -103,7 +103,9 @@ npx paged template check card.paged submitted.paged
 `check` is the server's answer to "did the user change only the fields?": it
 refills the template with the submission's own field values and compares the two
 documents. The template, not the submission, is the authority. Module fields are
-filled by `paged-node template fill`, which hands their values to the modules it loads.
+filled by `paged-node template fill`, which hands their values to the modules it loads;
+on `main`, for the release after 0.90.0, `paged template fill` fills them in the same
+call (a picture as `{ "$file": "photo.jpg" }`).
 Reference: [paged template](/docs/paged/cli/template).
 
 ### Over HTTP
