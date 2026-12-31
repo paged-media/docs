@@ -6,7 +6,7 @@ diataxis: reference
 status: draft
 owner: paged-docs
 describes: [plugin-draw]
-reviewed: "2026-11-16"
+reviewed: "2026-12-31"
 ---
 
 **Every drawing operation the menus offer, as a command with its arguments.**
@@ -117,7 +117,7 @@ All take `targets` (a list of frame addresses) unless noted.
 | Envelopes | `envelopeMakeWithWarp { style, horizontal, bendPct, distortHPct, distortVPct }`, `envelopeMakeWithMesh { rows, columns }`, `envelopeMakeWithTopObject`, `envelopeEditContents`, `envelopeExpand`, `expandAppearance` |
 | Graphic styles | `saveGraphicStyle { name }`, `applyGraphicStyle { style }`, `redefineGraphicStyle { style }`, `breakGraphicStyleLink`, `renameGraphicStyle { style, name }`, `deleteGraphicStyle { style }`, `importGraphicStyles { json }`, `exportGraphicStyles { styles, save }`, `mergeGraphicStyles { styles, name }` |
 | Symbols | `defineSymbol { name, registration }`, `placeSymbolInstance { symbol, x, y }`, `redefineSymbol { symbol }`, `replaceSymbol { symbol }`, `symbolOptions { symbol, name, nineSlice }`, `breakSymbolLink`, `resetSymbolTransform`, `renameSymbol`, `deleteSymbol` |
-| Live paint | `makeLivePaintGroup { name }`, `fillLivePaintFace { group, faces, fill }`, `regenerateLivePaint`, `selectLivePaintFaces`, `deleteLivePaintFace`, `releaseLivePaint` |
+| Live paint | `makeLivePaintGroup { name }`, `fillLivePaintFace { group, faces, fill }`, `regenerateLivePaint`, `selectLivePaintFaces`, `deleteLivePaintFace`, `releaseLivePaint`; after 0.90.0, on `main`: `paintLivePaintEdge { group, edges, stroke, weight }`, `setLivePaintGapSize { group, size }`, `closeLivePaintGap { group, gap }` |
 | Type on a path | `attachTextToPath { story, pathTypeAlignment, flipPathEffect }`, `detachTextFromPath` |
 | Select same | `selectSameFill`, `selectSameStroke`, `selectSameStrokeWeight { tolerance }`, `selectSameOpacity`, `selectSameBlendMode`, `selectSameAppearance`, `selectSameGraphicStyle`, `selectSameSymbolInstance`, `selectSameShapeKind`, `globalEdit { tolerance, anySize }` — each answers the selection |
 | Shapes | `insertArc`, `insertSpiral`, `insertRectGrid`, `insertPolarGrid`, `insertFlare` — the generators' full parameters |
@@ -126,8 +126,8 @@ All take `targets` (a list of frame addresses) unless noted.
 | Image trace and rasterize | `imageTrace` with the tracer's full option set, `retraceImage`, `rasterize { ppi, background }` |
 | Generate | `textToVector { prompt, route }`, `generativeRecolor { prompt }` — through the host's AI and image-model doors; no model ships with the module |
 
-`paged commands --owner media.paged.draw --text` lists each with its exact
-argument schema.
+`paged-node commands --owner media.paged.draw --text --plugins=@paged-media/draw` lists
+each with its exact argument schema.
 
 **Moved to the editor.** The Pathfinder, the dash and corner presets, the
 appearance stack's add, clear, remove and move, Reflect and Transform Again and

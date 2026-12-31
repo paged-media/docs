@@ -5,7 +5,7 @@ tier: intermediate
 diataxis: explanation
 status: published
 owner: paged-docs
-reviewed: "2026-06-23"
+reviewed: "2026-12-31"
 ---
 
 **Can you generate documents from data — catalogs, datasheets, price lists — automatically?**
@@ -15,7 +15,7 @@ scriptable, headless-friendly engine on an open IDML container, so you can pour
 records from a PIM or database into a template and produce print-ready documents
 in batches — without a per-seat desktop app in the loop. The incumbent path
 (InDesign Server + EasyCatalog/priint) is more mature today; Paged's case is an
-*open* foundation for the same job. *(Snapshot: 2026-06-23.)*
+*open* foundation for the same job. *(Snapshot: 2026-12-31.)*
 
 <SoftwareApplicationLd />
 
@@ -42,16 +42,28 @@ each record.
 
 ## From the command line
 
-The Node command line (`paged-node` in a checkout, on `main` for the next
-release) turns a template and a data file into files:
-[`paged generate`](/docs/paged/cli/generate) writes one document per record or
-per group of records, as `.paged`, `.idml` or PDF;
-[`paged preflight`](/docs/paged/cli/preflight-and-package) checks a document
-against the PDF exporter and fails on an error; and
-[`paged package`](/docs/paged/cli/preflight-and-package) collects it with its
-links and fonts for the printer. The built-in modules' panels are reachable as
-[typed commands](/docs/paged/commands) from the same command line and from
-scripts.
+`paged`, [installed from npm](/docs/paged/cli/npm), turns a template and a data file
+into finished files:
+
+```bash
+paged data merge template.idml --source products.csv -o catalogue.pdf
+```
+
+- `paged data merge` fills a `<<field>>` template once per record of a CSV or
+  tab-delimited file and writes one document, as `.paged`, `.idml` or PDF. `paged data
+  apply` runs the data bindings a document carries.
+- [`paged template fill`](/docs/paged/cli/template) fills a template's named fields
+  from JSON.
+- [`paged preflight`](/docs/paged/cli/preflight-and-package) checks links, fonts and text
+  that does not fit, and [`paged package`](/docs/paged/cli/preflight-and-package) collects
+  the document with its links and fonts for the printer.
+- `paged serve` answers one job per HTTP call; `paged jobs serve` keeps a queue of them.
+- [`paged-node generate`](/docs/paged/cli/generate) writes one file per record, or per
+  group of records. It needs the paged.data module, so it runs in a source checkout.
+
+[Coming from Adobe InDesign Server](/docs/paged/use-cases/indesign-server#worked-example-a-template-and-a-csv-to-pdfx-4)
+walks through a merge to PDF/X-4 and the same job over HTTP. InDesign Server's own
+scripts run [as far as Paged supports what they use](/docs/paged/use-cases/indesign-server#your-indesign-scripts).
 
 ## Honest maturity
 

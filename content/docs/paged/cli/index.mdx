@@ -5,6 +5,7 @@ tier: intermediate
 diataxis: reference
 status: published
 owner: paged-docs
+reviewed: "2026-12-31"
 ---
 
 **In short:** one binary that opens IDML or `.paged`, authors through the script
@@ -12,11 +13,16 @@ bridge, renders what the editor renders, exports IDML / `.paged` / PDF, reads
 back everything the engine knows about a document, and verifies the result.
 
 ```bash
-cargo build --release -p paged-cli      # → target/release/paged
+npm install @paged-media/paged          # then `npx paged …`
 ```
 
-Without a Rust toolchain, a `paged` command for Node, with the same `paged mcp`
-server, comes from npm: [The paged command from npm](/docs/paged/cli/npm).
+[The paged command from npm](/docs/paged/cli/npm) is this program, built for macOS,
+Linux and Windows; the package also brings `paged-node`, which runs plugins. With a
+Rust toolchain, build it from a checkout of `paged-media/paged`:
+
+```bash
+cd engine/core && cargo build --release -p paged-cli      # → target/release/paged
+```
 
 <CliReference section="summary" />
 
@@ -29,10 +35,11 @@ options the editor cannot express, and it inherits fonts, colour management, PDF
 export, the container-parts door, scripting and undo without reimplementing any
 of them.
 
-That is the parity contract, and it has a matching limit worth stating: `paged`
-cannot resolve an external `Links/photo.jpg` off the filesystem. Neither can the
-editor's canvas — images reach it as bytes already in the container. The older
-`paged-inspect` binary can, which is why it still exists.
+That is the parity contract. On top of it, `paged` reads linked files from the disk:
+from the path the link names, the document's folder and its `Links/`, every
+`--link-folder`, or a path mapped with `--link-map`. `paged links list <doc>` says
+where each link resolves and which are missing. The editor in the browser has no disk
+to read, so there a picture arrives as bytes.
 
 ## Fonts and colour: the ordering rule
 
@@ -47,12 +54,15 @@ Two flags that read alike and are not:
 
 - `--fonts <dir|file>` **registers** families. This is what makes a face
   available to text that names it, and what `paged read font-face` serves back.
-- `--font <file>` is only the **fallback** face, for text that names no family
-  at all.
+- `--font <file>` is only the **fallback** face, for text whose family nothing
+  answers for.
 
-Core ships no fallback face of its own. Text whose family nothing answers for is
-not shaped, and an unshaped page renders white — so the CLI says so on stderr
-rather than letting a blank PNG look like a renderer bug.
+A family no flag names is looked for in the document's own `Document fonts/`, in every
+`--font-folder` and in the fonts installed on the machine (`--no-system-fonts` leaves
+those out). Text whose family is in none of them is set in **Inter**, which the program
+carries; `paged fonts <doc>` lists what serves each face. `--no-default-font` goes
+without a fallback: such text is then not set, its place on the page stays empty, and
+the command says so on stderr.
 
 ## The command reference
 

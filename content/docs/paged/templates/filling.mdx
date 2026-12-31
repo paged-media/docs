@@ -5,7 +5,7 @@ tier: intermediate
 diataxis: how-to
 status: draft
 owner: paged-docs
-reviewed: "2026-12-30"
+reviewed: "2026-12-31"
 ---
 
 **Three ways to fill the same template: in the editor, embedded, on a server.**
@@ -16,7 +16,7 @@ and nothing else can change. Embedded, `createEditor` with the `template-fill`
 preset gives the same editor and a handle to read and set values. On a server,
 `paged template fill` fills a template from JSON and writes `.paged`, `.idml` or
 PDF, `paged template check` verifies that a submitted document changed only
-its fields, and `paged engine-serve` fills a template inside an HTTP call.
+its fields, and `paged serve` fills a template inside an HTTP call.
 
 ## In the editor
 
@@ -94,22 +94,22 @@ The `paged` command fills and checks templates with the same engine messages
 the form sends, in a filler session:
 
 ```bash
-npx @paged-media/paged template fields card.paged
-npx @paged-media/paged template fill card.paged \
+npx paged template fields card.paged
+npx paged template fill card.paged \
   --values '{"headline":"Grand opening","showBadge":true}' -o card.pdf
-npx @paged-media/paged template check card.paged submitted.paged
+npx paged template check card.paged submitted.paged
 ```
 
 `check` is the server's answer to "did the user change only the fields?": it
 refills the template with the submission's own field values and compares the two
-documents. The template, not the submission, is the authority. Module values go
-to their modules (a picture as `{ "$file": "photo.jpg" }`) when the module's
-bundle is loaded. Reference: [paged template](/docs/paged/cli/template).
+documents. The template, not the submission, is the authority. Module fields are
+filled by `paged-node template fill`, which hands their values to the modules it loads.
+Reference: [paged template](/docs/paged/cli/template).
 
 ### Over HTTP
 
-`paged engine-serve` (the [Rust command line](/docs/paged/cli)) answers
-`POST /run` one stateless call at a time. A call's optional `template` fills the
+`paged serve` ([command line](/docs/paged/cli)) answers `POST /run`, one stateless
+call at a time. A call's optional `template` fills the
 fields before the call's script and export run:
 
 ```json
@@ -129,11 +129,10 @@ fields before the call's script and export run:
 `role` is `filler` by default, so the engine checks the values against the
 template's policy as the editor does. A value that does not fit its field, or a
 refusal, answers **422** with the problems, and nothing is exported. The
-values are the engine's own kinds (`setTemplateFields`'s list); engine-serve
-loads no module bundles, so module fields are filled with `paged template fill`.
-The `template` field is on `main` and ships with the next release; the
-[InDesign Server use case](/docs/paged/use-cases/indesign-server) shows a full
-engine-serve call.
+values are the engine's own kinds (`setTemplateFields`'s list); `paged serve` loads no
+modules, so module fields are filled with `paged-node template fill`. The
+[InDesign Server use case](/docs/paged/use-cases/indesign-server#the-same-job-over-http)
+shows a full call.
 
 ## Live demos
 

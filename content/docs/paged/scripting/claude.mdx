@@ -5,7 +5,7 @@ tier: intermediate
 diataxis: how-to
 status: published
 owner: paged-docs
-reviewed: "2026-10-11"
+reviewed: "2026-12-31"
 ---
 
 **In short:** paged uses Claude (the `claude-haiku-5-5` model) to write `paged.*` scripts from
@@ -38,21 +38,20 @@ the key and limits how much the deployment spends. A deployment without that ser
 
 ## From the command line
 
-The `paged-node` command from `@paged-media/cli` runs the same loop against a document file, with your
-own credential (`ANTHROPIC_API_KEY`). The package is not on npm yet; until it is, run it from a
-checkout of the `paged-media/paged` repository, where it lives at `apps/cli`.
+`paged-node ai` runs the same loop against a document file, with your own credential
+(`ANTHROPIC_API_KEY`). `paged-node` comes with
+[`@paged-media/paged` from npm](/docs/paged/cli/npm).
 
 ```bash
 # change an existing document
 paged-node ai flyer.paged "shorten the body copy so nothing is overset" -o flyer-fixed.paged
 
 # build a new document from a brief
-paged-node ai --new a4 "a two-page spring catalogue for a tea shop" -o catalogue.paged --font Inter.ttf
+paged-node ai --new a4 "a two-page spring catalogue for a tea shop" -o catalogue.paged
 ```
 
-`--verbose` prints each script and its result as it runs. Pass a font with `--font` when
-building from a blank page: without one, text is not laid out, so overset text cannot be
-measured.
+`--verbose` prints each script and its result as it runs. Text whose font nothing answers
+for is set in Inter, which the package carries; `--font <file.ttf>` names another face.
 
 ## Asking Claude from a script
 

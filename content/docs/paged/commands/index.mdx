@@ -5,7 +5,7 @@ tier: intermediate
 diataxis: reference
 status: draft
 owner: paged-docs
-reviewed: "2026-10-23"
+reviewed: "2026-12-31"
 ---
 
 **What the editor's panels do, as commands with typed arguments.**
@@ -19,15 +19,15 @@ and the same undo steps:
 |---|---|
 | A [script](/docs/paged/scripting) | `JSON.parse(await paged.invoke(id, args))`; `paged.commands(owner?)` lists them. |
 | An [extension](/docs/paged/plugin-sdk) | `await host.objects.invoke(id, args)`; `host.objects.commands()` lists them. |
-| The [Node command line](/docs/paged/cli/npm) | `paged invoke <doc> <id> '<json>'`; `paged commands [doc] --owner <pluginId>` lists them. |
+| The [Node command line](/docs/paged/cli/npm#plugins) | `paged-node invoke <doc> <id> '<json>'`; `paged-node commands [doc] --owner <pluginId>` lists them. |
 
-The commands on these pages are on `main` and ship with the next release. A
+The commands on these pages are in 0.90.0 unless a page says otherwise. A
 module's commands exist only where its bundle is loaded: the editor loads every
 built-in module; the Node command line loads the bundles named with `--plugins`
 (in a checkout of [`paged-media/paged`](https://github.com/paged-media/paged)
-the modules are workspace packages; they are not published on npm). The engine's
-Rust command line has no plugin host, so a module command is out of its reach,
-and a script run there (`paged script`) has no host for `paged.invoke`.
+the modules are workspace packages; they are not published on npm). `paged`, the
+engine's own command line, does not load them: its `paged invoke` runs the engine's
+operations, and a script run there (`paged script`) has no host for `paged.invoke`.
 
 ## Ids and arguments
 
@@ -44,12 +44,12 @@ A command id is the module's plugin id and the command's name:
 | [paged.publish](/docs/paged/commands/publish) | `media.paged.publish.<name>` |
 
 The engine's own operations are typed commands too (`core.<op>`), one per
-catalog operation. `paged commands --text` prints each command's arguments
+catalog operation. `paged-node commands --text` prints each command's arguments
 (`targets: list of ref to frame (JSON), widths: list of length …`); give lengths as numbers in points. A field with a default may
 be left out. Arguments are checked against the schema before the command runs,
 so a misspelled field or a wrong type is refused with the field's path.
 
-Objects are named by **address**, the same grammar `paged get` and `paged.set`
+Objects are named by **address**, the same grammar `paged-node get` and `paged.set`
 take: `textFrame:u12`, `page:#1`, `plugin:media.paged.sheet/workbook/main`.
 
 ## Bytes
@@ -58,9 +58,10 @@ A file going in (an image, a workbook, a deck) is an argument of kind `bytes`.
 JSON cannot carry bytes, so the Node command line reads them from a file:
 
 ```bash
-paged invoke book.paged media.paged.sheet.command.importXlsx '{"bytes":"@book.xlsx"}'
-paged invoke book.paged media.paged.sheet.command.importXlsx '{"bytes":{"$file":"book.xlsx"}}'
-paged invoke book.paged media.paged.sheet.command.importXlsx '{"bytes":{"base64":"UEsDB…"}}'
+# add --plugins=@paged-media/sheet; the three say the same
+paged-node invoke book.paged media.paged.sheet.command.importXlsx '{"bytes":"@book.xlsx"}'
+paged-node invoke book.paged media.paged.sheet.command.importXlsx '{"bytes":{"$file":"book.xlsx"}}'
+paged-node invoke book.paged media.paged.sheet.command.importXlsx '{"bytes":{"base64":"UEsDB…"}}'
 ```
 
 A command that answers bytes (an exported file) is written with
@@ -69,8 +70,9 @@ passes and receives a `Uint8Array`.
 
 ## Results, refusals and undo
 
-`paged invoke` prints `{ command, applied, result, saved, wrote }` and, unless
-`--no-save` or `-o` says otherwise, writes the document back. A refused command
+`paged-node invoke` prints `{ command, applied, result, saved, wrote }`. In 0.90.0 it
+writes the document back unless `--no-save` or `-o` says otherwise; on `main` it writes
+only the file `-o` names. A refused command
 — its arguments do not fit, or what it acts on cannot take it — prints
 `{ applied: false, error }` and exits `1`; in a script or an extension the
 promise rejects with the message, which starts with a code such as
