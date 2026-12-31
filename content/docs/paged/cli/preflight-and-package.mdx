@@ -1,70 +1,62 @@
 ---
 title: paged preflight and paged package
-description: Check a document against the PDF exporter before output, and collect it with its links, fonts, a report and the lossless .paged into one folder or zip.
+description: Check a document against a profile before output, and collect it with its links, fonts, a report and the lossless .paged into one folder.
 tier: intermediate
 diataxis: reference
 status: draft
 owner: paged-docs
 describes: [the-renderer]
-reviewed: "2026-10-23"
+reviewed: "2026-12-31"
 ---
 
 **Before a document leaves: check it, then hand it over whole.**
 
-**In short:** `paged preflight <doc>` runs the PDF exporter's checks — the
-editor's Preflight panel — and exits `1` when a finding is an error.
-`paged package <doc> -o <dir|x.zip>` writes a package folder: the document as
-IDML with its links pointed into `Links/`, every linked file, the fonts it sets
-in, `Instructions.txt`, a report, and the document as `.paged` with the module
-content IDML cannot carry. Both are verbs of the Node command line (`paged-node`
-in a checkout, `paged` from [npm](/docs/paged/cli/npm)); they are on `main` and
-ship with the next release. The [Rust `paged package`](/docs/paged/cli) writes
-the same folder.
+**In short:** `paged preflight <doc>` checks a document, or a finished PDF, against
+a profile and lists what it finds. `paged package <doc> -o <dir>` writes a package
+folder: the document as IDML with its links pointed into `Links/`, every linked
+file, the fonts it sets in, `Instructions.txt`, a report, and the document as
+`.paged` with the module content IDML cannot carry. Both are verbs of the
+[`paged` command](/docs/paged/cli), which also comes from [npm](/docs/paged/cli/npm).
 
 ## `paged preflight <doc>`
 
 ```bash
-paged-node preflight brochure.paged --plugins=@paged-media/publish
-paged-node preflight brochure.paged --pages 1-4 --text --plugins=@paged-media/publish
+paged preflight brochure.paged
+paged preflight brochure.paged --profile print --spec printer.json --strict
+paged preflight brochure.pdf --json
 ```
 
-```json
-{
-  "via": "media.paged.publish.preflight",
-  "options": {},
-  "ok": true,
-  "pageCount": 1,
-  "errors": 0,
-  "warnings": 0,
-  "findings": []
-}
+```text
+preflight basic: 0 error(s), 1 warning(s)
+warning	images.resolution	inline:u1 is 72 ppi, below 150 ppi (rectangle:u1)
+unchecked	variables.unresolved	paged sets no caption or metadata variables a link could leave unresolved
 ```
 
-Each finding is `{ severity, code, message, page }`, `severity` one of `error`,
-`warning`, `info`, and `page` 1-based (`0` for a document-wide finding). `--text`
-prints `ok: 0 error(s), 2 warning(s) on 4 page(s)` and one line per finding.
+Each line is a severity, the rule, and what was found with the item it was
+found on. `unchecked` names a rule that could not be looked at here, and why.
+
+| Profile | What it checks |
+|---|---|
+| `basic` (default) | InDesign's [Basic] checks: missing and modified links, missing fonts, overset text; pictures below 150 ppi, pictures that cannot be decoded, and a template's own findings. |
+| `print` | What a printer asks for: output intent, bleed, safety distance, picture resolution, ink limit, thin lines, spot colours. |
+| `contract` | The output contract saved with the document. |
+| `design` | How the text is set: smallest size, contrast, overrides of styles. On `main`, for the release after 0.90.0. |
 
 | Option | Meaning |
 |---|---|
-| `--pdf-standard <pdf17\|pdfx4>` | Check against this standard (default `pdf17`). PDF/X-4 needs an output intent (`--option outputIntentProfile=<a registered profile name>`); without one the check is refused with the reason. |
-| `--pages <a-b>` | The pages to check (1-based, inclusive; default all). |
-| `--option <key=value>` | Any other option of the exporter, typed by its schema (repeatable). An unknown key is a usage error that lists the options. |
+| `--profile <name>` | The profile; `print` is the default when `--spec` is given. |
+| `--spec <file>` | The printer's specification as JSON: `outputIntent`, `bleedPt`, `safetyPt`, `minPpi`, `errorPpi`, `inkLimitPct`, `minLinePt`, `spotColors`. What it leaves out is as for sheet-fed offset on coated paper. |
+| `--strict` | Exit `1` when there is an error. Without it the exit code is `0` whatever is found. |
+| `--json` | The report as JSON: `ok`, `errors`, `warnings`, `findings` and the state of each rule. |
 
-Exit codes: `0` no error finding (warnings are not failures), `1` an error
-finding or a refused check, `2` usage — including a run without paged.publish
-loaded, since the checks are its typed `preflight`
-([paged.publish commands](/docs/paged/commands/publish)). The built-in modules
-are not published on npm, so from npm `preflight` reports that it is not
-loaded; in a checkout of `paged-media/paged` name the bundle with `--plugins`.
+The editor runs the same checks in its Preflight panel and while you work.
 
-## `paged package <doc> -o <dir|x.zip>`
+## `paged package <doc> -o <dir>`
 
 ```bash
-npx @paged-media/paged package brochure.paged -o brochure-package --fonts ./fonts
-npx @paged-media/paged package brochure.paged -o brochure.zip --pdf
+paged package brochure.paged -o brochure-package --fonts ./fonts
+paged package brochure.paged -o brochure-package --pdf --standard pdfx4
 ```
-
-`package` needs no module, so it runs from the npm package. The folder:
 
 ```text
 brochure-package/
@@ -76,27 +68,28 @@ brochure-package/
 └── brochure Report.txt
 ```
 
-`-o` must be a new or empty folder, or a `.zip` that does not exist yet; a zip
-unpacks into `<name>/` beside it, and its links point there.
+`-o` is a new or empty folder. A name that ends in `.zip` is refused: the package is
+a folder, and zipping it is up to you.
 
 | Option | Meaning |
 |---|---|
-| `-o, --out <dir\|x.zip>` | The package. **Required.** |
-| `--fonts <dir\|file>` | Font files to collect the document's faces from (repeatable). |
-| `--pdf` | Also write `<name>.pdf`, through the typed exporter when paged.publish is loaded. |
-| `--no-paged` | Leave out `<name>.paged`, for a printer who wants the IDML alone. |
+| `-o, --out <dir>` | The package. **Required.** |
+| `--fonts <dir\|file>`, `--font-folder <dir>` | Where the document's faces are looked for, beside its own `Document fonts/` and the system's. |
+| `--no-system-fonts` | Leave the system's fonts out. |
+| `--link-folder <dir>`, `--link-map <from=to>` | Where a linked file is looked for when it is not where the document says. |
+| `--pdf` | Also write `<name>.pdf`, with the options of `paged export` (`--profile`, `--standard`, `--marks`, `--bleed`, …). |
+| `--no-paged`, `--no-idml`, `--no-links`, `--no-fonts`, `--no-report` | Leave that part out. |
 | `--instructions <text>` | The text of `Instructions.txt`, instead of the default note. |
+| `--json` | The report as JSON. |
 
 **Links.** Each link's file is the bytes the document holds, or else the file the
 link names, relative to the document. A link that resolves to neither is
 reported `missing`.
 
-**Fonts.** An IDML names its fonts but carries none of them, so a face is
-collected from the faces the engine holds for the family (ones the document or
-a module registered) and from the files `--fonts` names. A face whose licence
+**Fonts.** The faces a page is really set in are collected. A face whose licence
 restricts embedding (OS/2 `fsType` 2) is listed and **not copied**; a family no
 face answers for is reported `missing`. Whether a font's licence lets you hand
-it on otherwise is your question — the report lists what was copied.
+it on otherwise is your question: the report lists what was copied.
 
 **The `.paged`.** It is written by default because a package is the
 document's archive: the IDML cannot carry a module's content (a sheet, a
@@ -108,9 +101,9 @@ The JSON report:
 
 ```json
 {
-  "package": "brochure-package",
   "document": "brochure-package/brochure.idml",
   "paged": "brochure-package/brochure.paged",
+  "pdf": null,
   "moduleParts": ["paged/media.paged.sheet/…"],
   "links": [{ "fileName": "photo.jpg", "sourceUri": "file:photo.jpg", "status": "copied", "from": "/work/photo.jpg" }],
   "fonts": [{ "family": "Lora", "status": "copied", "files": [ … ] }],
@@ -119,22 +112,15 @@ The JSON report:
 }
 ```
 
-`links[].status` is `written` (the engine's bytes), `copied` or `missing`;
+`links[].status` is `written` (the document's own bytes), `copied` or `missing`;
 `fonts[].status` is `copied`, `restricted` or `missing`; `lost` lists what the
 IDML export could not carry.
-
-### The Rust `paged package`
-
-The engine's own command line writes the same folder, report and `.paged`, with
-the same `--no-paged`; its fonts come from `--fonts`, `--font-family` and
-`--font`. `--no-paged` is on `main` and is not yet in the generated reference,
-which follows the latest release.
 
 ## Related
 
 - [The paged command from npm](/docs/paged/cli/npm) — installing and running it.
-- [paged.publish commands](/docs/paged/commands/publish) — `exportPdf` and
-  `preflight` as typed commands.
+- [paged.publish commands](/docs/paged/commands/publish) — `exportPdf` and the
+  PDF exporter's own checks as typed commands.
 - [Coming from Adobe InDesign Server](/docs/paged/use-cases/indesign-server) —
   preflight and packaging among the other server jobs.
 - On paged.media: [the automation server](https://paged.media/indesign-server/).

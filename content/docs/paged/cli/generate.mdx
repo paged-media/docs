@@ -6,7 +6,7 @@ diataxis: reference
 status: draft
 owner: paged-docs
 describes: [data]
-reviewed: "2026-12-30"
+reviewed: "2026-12-31"
 ---
 
 **A batch: one finished file per record, or per group of records.**
@@ -74,7 +74,7 @@ Doohickey,C-3,1234.50,x
 
 ```bash
 paged-node generate card.idml --data products.csv --per group --by cat \
-  --out by-category --format pdf --plugins=@paged-media/data,@paged-media/publish
+  --out by-category --format pdf --plugins=@paged-media/data
 ```
 
 Two files: the first (`unit: "x"`) holds records `[0, 2]`, the second
@@ -103,11 +103,8 @@ Plus the options every verb takes (`--plugins`, `--font`, `--cmyk-profile`, …)
 
 ## PDF output
 
-`--format pdf` writes each file through paged.publish's typed `exportPdf` when
-that module is loaded — the PDF the editor's Export dialog makes — and through
-the engine's own PDF door otherwise. The same holds for every `paged-node` verb
-that writes a PDF: `export`, `merge --format pdf`, `template fill -o x.pdf`, `package --pdf`
-and `-o x.pdf` on a write. `export --core` keeps the engine's door.
+`--format pdf` writes each file with the engine's one PDF writer, the one behind the
+editor's Export dialog and [`paged export`](/docs/paged/cli).
 
 ## Failures
 

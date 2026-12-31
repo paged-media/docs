@@ -1,39 +1,31 @@
 ---
 title: paged template
-description: The npm paged command lists a template's fields and module field kinds, fills them to .paged, .idml or PDF, checks a submission, and makes a template from XML tags.
+description: The paged command lists a template's fields and the modules' field kinds, fills them to .paged, .idml or PDF, checks a submission, and makes a template from XML tags.
 tier: intermediate
 diataxis: reference
 status: draft
 owner: paged-docs
-reviewed: "2026-10-23"
+reviewed: "2026-12-31"
 ---
 
 **Fill and check templates on a server, with the engine the browser uses.**
 
-**In short:** `paged template` is a verb of the [`paged` command from
-npm](/docs/paged/cli/npm) (`@paged-media/paged`). It sends the same engine
-messages as the editor's template form, in a filler session, so a value the
-[template](/docs/paged/templates) does not permit is refused here as it is in the
-browser. It is on `main` and ships with the next `@paged-media/paged` release. The [Rust command line](/docs/paged/cli), whose reference is
-generated from its own parser, does not have it yet; its `engine-serve` fills a
-template's engine fields inside an HTTP call
-([Filling a template](/docs/paged/templates/filling#over-http)).
+**In short:** `paged template` is a verb of the [`paged` command](/docs/paged/cli),
+which also comes from [npm](/docs/paged/cli/npm). It fills a
+[template](/docs/paged/templates) as the editor's template form does, in a filler
+session, so a value the template does not permit is refused here as it is in the
+browser.
 
-[Module fields](/docs/paged/templates/fields#module-fields) — a sheet's cell, a
-doc's paragraph, an image's picture — are read and written by the module that
-owns their kind, after the session takes the filler role, so the engine checks
-the module's writes too. That needs the module's bundle loaded: the command
-loads the built-in module bundles it can resolve from the directory it runs in,
-and any installed dependency that declares a paged manifest (`--plugins a,b`
-names them; see [the paged command](/docs/paged/cli/npm#plugins)). The built-in
-module bundles are not published on npm; in a checkout of
-[`paged-media/paged`](https://github.com/paged-media/paged) they are workspace
-packages, and `--plugins` names a module's bundle by path, its wasm built (as the
-command's own tests do). A module field whose module is not loaded is reported,
-not skipped.
+[Module fields](/docs/paged/templates/fields#module-fields) (a sheet's cell, a
+Word paragraph, a picture, a data record) are read and filled by the same command,
+with the engine's own fields as one undo step, all or nothing. That, `kinds` and
+`ingest` are on `main`, for the release after 0.90.0; in 0.90.0 the native `paged`
+fills the engine's own fields. A field of a [plug-in](/docs/paged/plugin-sdk) of
+your own needs `paged-node template … --plugins <a,b>` (the same package), which
+hands that field to the plug-in and the rest to `paged`.
 
-Output is JSON; `--text` prints it for humans. Exit codes: `0` success, `1`
-refused or failed, `2` usage.
+Output is for people; `--json` answers JSON. Exit codes: `0` success, `1` refused
+or failed, `2` usage.
 
 ## `paged template fields <doc>`
 
@@ -42,7 +34,7 @@ label, constraints), its target, and its current value.
 
 ```bash
 npx @paged-media/paged template fields card.paged
-npx @paged-media/paged template fields card.idml --text
+npx @paged-media/paged template fields card.idml --json
 ```
 
 ```text
@@ -52,23 +44,26 @@ showBadge	visibility	{"kind":"visible","visible":true}
 price	module	{"kind":"module","value":"12.50"}
 ```
 
-A module field's value comes from its module (`{"kind":"module","value":…}`),
-or is `null` when its module is not loaded.
+A module field's value comes from its module (`{"kind":"module","value":…}`), or
+is `null` when it cannot be read: the field of a plug-in that is not loaded, or
+one whose cell, paragraph or layer is gone.
 
 ## `paged template kinds`
 
-Lists the module field kinds the loaded modules offer: each kind's id, the form
-control it declares (text, number, choice, toggle, picture, table) and its
-title.
+Lists the kinds of field the modules offer: each kind's id, the form control it
+declares (text, number, choice, toggle, picture, table) and its title.
 
 ```bash
-npx @paged-media/paged template kinds --text
+npx @paged-media/paged template kinds
 ```
 
 ```text
+media.paged.pdf.page	number	PDF page
 media.paged.sheet.cell	text	Sheet cell
 media.paged.sheet.range	table	Sheet range
 media.paged.sheet.chartSource	choice	Chart data
+media.paged.data.record	choice	Data record
+…
 ```
 
 ## `paged template fill <template> --values <json|file> -o <out>`
@@ -110,38 +105,42 @@ is a file on disk, `{ "$file": "<path>" }`, relative to the working directory:
 }
 ```
 
-Engine values are set first, as one batch; module values follow in the
-template's field order, whatever order they are given in.
+The engine's values are set first, the modules' follow in the template's field
+order, whatever order they are given in. Together they are one undo step.
 
 ```bash
 npx @paged-media/paged template fill card.paged \
   --values values.json -o card.pdf
 ```
 
-If any engine value does not fit its field (`required`, `maxLength`, the kind),
-nothing is written and the command exits `1` with the problems. A module value
-its module refuses is reported the same way, with the module's sentence, and
-nothing is written. If the template does not permit a write, it exits `1`
-with the refusal (`not permitted: <permission> on <target>`, or a locked item).
+If a value does not fit its field (`required`, `maxLength`, the kind, what the
+module accepts), nothing is written and the command exits `1` with the problems:
+
+```text
+Error: values do not fit their fields: [{"name":"headline","problem":"longer than the field allows"}]
+```
+
+If the template does not permit a write, it exits `1` with the refusal
+(`not permitted: <permission> on <target>`, or a locked item).
 Which kinds can be set today: [Template fields](/docs/paged/templates/fields).
 
 ## `paged template check <template> <filled>`
 
-Answers "is `<filled>` the template with only its fields changed?". It reads
-the field values from the filled document, fills a fresh copy of the template
-with them in a filler session, and compares the two documents object by object —
-page items, stories and pages, and the loaded modules' objects (a sheet's
-cells, a doc's blocks), every readable property including story content. Rows a
-module derives from the session rather than stores in the document (a query's
-record count) are left out. The template, not the submission, is the authority.
+Answers "is `<filled>` the template with only its fields changed?". It reads the
+field values from the filled document, fills a fresh copy of the template with
+them as a filler, and compares the two: every page as it is drawn, the document
+behind it, and the modules' objects (a sheet's cells, a Word document's blocks).
+The template, not the submission, is the authority. A form that was filled several
+times is a submission like any other.
 
 ```bash
 npx @paged-media/paged template check card.paged submitted.paged
 ```
 
 - Exit `0`: `ok: only the template's fields differ`.
-- Exit `1`: changed outside the template's fields, with the address of every
-  object that differs (`differences` in the JSON).
+- Exit `1`: changed outside the template's fields. The JSON has the pages that differ
+  (`pagesThatDiffer`), whether the document behind them does (`documentDiffers`) and
+  the modules' objects that do (`differences`).
 
 ## `paged template ingest <doc> -o <out>`
 
@@ -152,7 +151,7 @@ oval or polygon an image field, a tagged text range a field for that text),
 writes them and saves to `-o`.
 
 ```bash
-npx @paged-media/paged template ingest tagged.idml -o card.paged --text
+npx @paged-media/paged template ingest tagged.idml -o card.paged
 ```
 
 ```text
@@ -168,10 +167,15 @@ skipped footer: it is on a parent page
 | `--names` | Untagged items with a name become fields too. |
 | `--placeholders` | Plugin placeholders (Data Merge fields) become fields too. |
 
-The JSON output carries `fields` and `skipped` (each skipped tag with its
+With `--json` the answer carries `fields` and `skipped` (each skipped tag with its
 reason). If nothing becomes a field, the command fails with "nothing in the
-document is a field". The Rust `paged template` has `fields`, `fill` and
-`check`, not `ingest`. See [Templates ▸ InDesign](/docs/paged/templates#indesign).
+document is a field". See [Templates ▸ InDesign](/docs/paged/templates#indesign).
+
+## In a script
+
+On `main`, for the release after 0.90.0, `paged.templateFieldKinds()` lists the
+kinds and `paged.openAsTemplate(options?)` makes the document a template from its
+tags, on every surface that runs [scripts](/docs/paged/scripting).
 
 ## Related
 

@@ -6,17 +6,15 @@ diataxis: reference
 status: draft
 owner: paged-docs
 describes: [plugin-publish]
-reviewed: "2026-10-23"
+reviewed: "2026-12-31"
 ---
 
 **The editor's Export dialog, as one command with typed options.**
 
 **In short:** [paged.publish](/docs/paged/plugins/publish)'s typed commands have
 ids `media.paged.publish.<name>`. `exportPdf` makes the PDF the editor's Export
-dialog makes, and every PDF the Node command line writes goes through it when
-the module is loaded (`export`, `merge`, `generate`, `template fill`,
-`package --pdf`). `preflight` runs the same exporter's checks without writing
-a file. How to call them: [Module commands](/docs/paged/commands).
+dialog and `paged export` make: there is one PDF writer, in the engine.
+`preflight` runs its checks without writing a file. How to call them: [Module commands](/docs/paged/commands).
 
 ## `exportPdf`
 
@@ -43,13 +41,12 @@ diagnostic `{ severity: "error" | "warning" | "info", code, message, page }`
 with `invalidValue:` and the range.
 
 ```bash
-paged-node invoke brochure.paged media.paged.publish.exportPdf \
+paged invoke brochure.paged media.paged.publish.exportPdf \
   '{"bookmarks":true,"tagged":true,"title":"Brochure"}' \
-  --result-out brochure.pdf --no-save --plugins=@paged-media/publish
+  --result-out brochure.pdf
 
-# the same through the export verb: options by name, the rest at their defaults
-paged-node export brochure.paged -o brochure.pdf \
-  --option bookmarks=true --option tagged=true --plugins=@paged-media/publish
+# the same through the export verb
+paged export brochure.paged --bookmarks --tagged -o brochure.pdf
 ```
 
 ## `preflight`
@@ -67,10 +64,10 @@ verb:
 
 ## IDML as bytes
 
-`importIdml { bytes, name? }` opens an IDML package, and `exportIdml {}`
-answers the document as IDML bytes:
+`importIdml { bytes, name? }` opens an IDML package in the editor (anywhere else,
+open the file itself), and `exportIdml {}` answers the document as IDML bytes:
 
 ```bash
-paged-node invoke brochure.paged media.paged.publish.exportIdml '{}' \
-  --result-out brochure.idml --no-save --plugins=@paged-media/publish
+paged invoke brochure.paged media.paged.publish.exportIdml '{}' \
+  --result-out brochure.idml
 ```

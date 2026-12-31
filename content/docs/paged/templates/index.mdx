@@ -5,7 +5,7 @@ tier: intermediate
 diataxis: explanation
 status: draft
 owner: paged-docs
-reviewed: "2026-10-23"
+reviewed: "2026-12-31"
 ---
 
 **A template is a document that knows which parts are open.**
@@ -119,9 +119,8 @@ session (for example through the
   unchanged import still exports byte for byte. A tagged range is not yet
   enforced on its own — its field grants editing of its whole story — and
   templates made in paged have not yet been checked by opening them in InDesign.
-- **On a server.** `paged template ingest <doc> -o <out>` (the
-  [Node command line](/docs/paged/cli/template)) does the same as Open as
-  template: `--names` makes untagged items with a name fields too, and
+- **On a server.** [`paged template ingest <doc> -o <out>`](/docs/paged/cli/template)
+  does the same as Open as template: `--names` makes untagged items with a name fields too, and
   `--placeholders` turns plugin placeholders (Data Merge fields) into fields.
 
 ## Template preflight

@@ -6,26 +6,29 @@ diataxis: explanation
 status: draft
 owner: paged-docs
 describes: [plugin-doc]
-reviewed: "2026-10-23"
+reviewed: "2026-12-31"
 ---
 
 **In short:** `paged.doc` brings Word documents into paged. A `.docx` is read into
 native content (paragraph and character styles, lists, tables, images, links,
-notes) and either poured into a frame of a layout or opened as a document of its
+notes) and either placed into a layout or opened as a document of its
 own. Saving back writes a targeted patch into the original file, so whatever paged
 did not touch stays exactly as Word wrote it.
 
 ## What it does
 
 - Reads the body, styles, lists, tables, images, hyperlinks and notes of a
-  `.docx` or `.dotx`, preserving every part it does not model verbatim.
+  `.docx`, `.docm`, `.dotx` or `.dotm`, preserving every part it does not model
+  verbatim. RTF and OpenDocument text (`.odt`, `.ott`) are read too and written as
+  `.docx`; the old binary `.doc` is not.
 - Places a Word document into a frame as one undoable step, with an outline and
   styles panel over the imported structure.
 - Saves edits back as byte-level patches (text, paragraph properties, table rows
   and columns); edits it cannot write are listed in the Problems panel rather than
   dropped silently.
 - Opens a Word document on its own, a page per section — in the editor and
-  headless from the Node command line.
+  from the command line, scripts, jobs and MCP (without the editor on `main`, for
+  the release after 0.90.0).
 - Paragraphs, list items, runs and merge fields — in table cells too — as
   objects scripts and the command line write, saved back into the `.docx`;
   edits typed into table cells on the canvas are saved back as well
@@ -35,9 +38,10 @@ did not touch stays exactly as Word wrote it.
 
 ## How it's built
 
-A Cargo workspace (`docx-core`, `docx-import`, `docx-lower`, `docx-export`,
-`docx-skeleton`, `docx-js`) over the shared OOXML package layer (`paged-ooxml`, in
-`platform/shared/ooxml`) that lowers DOCX into native content, plus a TS bundle (`@paged-media/doc`). An identity-based
+Rust crates in the engine's Cargo workspace (`docx-core`, `docx-import`, `docx-lower`,
+`docx-export` and others, joined by `doc-file`) over the shared OOXML package layer
+(`paged-ooxml`, in `platform/shared/ooxml`) read a Word document into native content and write it
+back, the same on every surface; a TS bundle (`@paged-media/doc`) holds the panels. An identity-based
 alignment between the source and the edited document is what lets save-back patch
 only what changed.
 

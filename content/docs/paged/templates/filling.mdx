@@ -102,9 +102,9 @@ npx @paged-media/paged template check card.paged submitted.paged
 
 `check` is the server's answer to "did the user change only the fields?": it
 refills the template with the submission's own field values and compares the two
-documents. The template, not the submission, is the authority. Module values go
-to their modules (a picture as `{ "$file": "photo.jpg" }`) when the module's
-bundle is loaded. Reference: [paged template](/docs/paged/cli/template).
+documents. The template, not the submission, is the authority. Module fields are
+filled in the same call (a picture as `{ "$file": "photo.jpg" }`; on `main`, for the
+release after 0.90.0). Reference: [paged template](/docs/paged/cli/template).
 
 ### Over HTTP
 

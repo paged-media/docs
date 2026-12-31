@@ -6,30 +6,33 @@ diataxis: reference
 status: draft
 owner: paged-docs
 describes: [plugin-doc]
-reviewed: "2026-10-23"
+reviewed: "2026-12-31"
 ---
 
 **Change a Word document's text, cell by cell, and save it back as Word.**
 
 **In short:** [paged.doc](/docs/paged/plugins/doc) exposes a Word document as
-objects a script, an extension or the command line reads and writes, and three
-typed commands, `media.paged.doc.command.<name>`. Every write changes the poured
+objects a script, an extension or the command line reads and writes, and typed
+commands, `media.paged.doc.command.<name>`. Every write changes the poured
 text on the page and is patched into the `.docx` on export, so what you did not
 touch stays as Word wrote it. How to call them:
 [Module commands](/docs/paged/commands).
 
 ## Opening a `.docx` on its own
 
-The Node command line opens a `.docx` as a document of its own, a page per
-section, as the editor's File ▸ Open does: paged.doc's importer opens it through
-the SDK headless host's
-[native-document door](/docs/paged/plugin-sdk/the-bundle-host#hostnativedocument).
-Writing `-o x.docx` exports through the module, so the edits are in the Word file:
+Every surface opens a Word file as a document of its own, a page per section: the
+editor's File ▸ Open, the command line, `paged.open` in a script, a job and an
+MCP client (on `main`, for the release after 0.90.0; in 0.90.0 the Node command
+line with the paged.doc bundle). Writing `-o x.docx` puts the edits into the Word
+file:
 
 ```bash
-paged-node set price-table.docx plugin:media.paged.doc/block/docx_f0/b1/c2/p0 text Pears \
-  -o edited.docx --plugins=@paged-media/doc
+paged set price-table.docx plugin:media.paged.doc/block/docx_f0/b1/c2/p0 text Pears \
+  -o edited.docx
 ```
+
+A document that was opened and not changed is written back byte for byte. `.dotx`,
+`.docm`, `.dotm`, `.rtf`, `.odt` and `.ott` files open the same way.
 
 ## Addresses
 
@@ -65,6 +68,8 @@ their content after the text around them changed.
 
 ## Typed commands
 
+These run without the editor (on `main`, for the release after 0.90.0):
+
 | Command | Arguments | Result |
 |---|---|---|
 | `placeDoc` | `bytes` (a `.docx`), `fileName` | `{ document, frame, story }` — placed into a frame of the current document. |
@@ -72,14 +77,20 @@ their content after the text around them changed.
 | `fillMergeFields` | `document`, `values` (field name → text) | `{ filled, unknown }` — one undo step; `filled` counts field instances. |
 
 ```bash
-paged-node invoke letter.docx media.paged.doc.command.fillMergeFields \
+paged invoke letter.docx media.paged.doc.command.fillMergeFields \
   '{"document":"plugin:media.paged.doc/docxDocument/docx_f0","values":{"City":"London","OrderNo":"A-17"}}' \
-  -o letter-filled.docx --plugins=@paged-media/doc
+  -o letter-filled.docx
+# prints { "filled": 3, "unknown": [] }
 
-paged-node invoke letter.paged media.paged.doc.command.exportDocx \
+paged invoke letter.paged media.paged.doc.command.exportDocx \
   '{"document":"plugin:media.paged.doc/docxDocument/docx_f0"}' \
-  --result-out letter.docx --no-save --plugins=@paged-media/doc
+  --result-out letter.docx
 ```
+
+`paged ops` lists more of them: accepting and rejecting tracked changes, answering,
+resolving and deleting comments, pasting RTF, and `saveAsDocx`. The other commands
+act on the caret or the selection of the open editor, and say so
+when they are called anywhere else.
 
 ## Template fields
 
