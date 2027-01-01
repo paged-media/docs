@@ -1,12 +1,12 @@
 ---
 title: paged.sheet commands
-description: paged.sheet's typed commands — place a range, a defined name or a print area with its view, paginate across a frame chain, delete a chart, import CSV, merge cells, borders and sizes.
+description: paged.sheet's typed commands — place a range, a name or a print area, paginate it across frames, relink it to another workbook, delete a chart, import CSV, format cells.
 tier: intermediate
 diataxis: reference
 status: draft
 owner: paged-docs
 describes: [sheet]
-reviewed: "2026-12-31"
+reviewed: "2027-01-01"
 ---
 
 **Put a workbook on the page, and change it, without the grid.**
@@ -14,7 +14,8 @@ reviewed: "2026-12-31"
 **In short:** [paged.sheet](/docs/paged/plugins/sheets)'s typed commands have
 ids `media.paged.sheet.command.<name>`. The workbook is
 `plugin:media.paged.sheet/workbook/main`; one workbook is stored per document,
-and importing another replaces it. A range is written `Sheet!A1:B9` (quote a
+and importing another replaces it; what the pages show of the earlier one stays
+until you [relink](#relink) it. A range is written `Sheet!A1:B9` (quote a
 sheet name with spaces: `'My Sheet'!A1`). How to call them:
 [Module commands](/docs/paged/commands). On `main`, for the release after 0.90.0,
 they run without the editor as well.
@@ -71,6 +72,31 @@ loses only what the chart used — its drawing anchor, relationship, chart part 
 the parts only it reached — and every other part stays byte for byte. Undo
 brings the chart and its art back. A chart on a chartsheet stays in the saved
 file. `no chart <n>` is the refusal.
+
+## `relink`
+
+On `main`, for the release after 0.90.0. A workbook that takes the place of
+another (`importXlsx`, `importCsv`, `importOds`, `newWorkbook`, or a file placed
+on a page) does not change what the pages already show: a placed table, a range
+over linked frames and a chart stay as they are, through later edits and a save.
+`relink` lets them show the workbook the document has now.
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `items` | list of text, optional | The frames and charts to relink, by address (`textFrame:<id>`, `group:<id>`). Without it, all of them. |
+
+A table takes the same range from the sheet with the same name; a chart takes the
+chart with the same number on that sheet. The result is `{ relinked, left }`:
+`relinked` lists what shows this workbook now, `left` lists what stays as it was
+because the workbook has no such sheet or chart, each as `{ item, sheet, chart? }`.
+A relink is one undo step. Importing the same, unchanged file again needs none.
+
+```bash
+paged invoke report.paged media.paged.sheet.command.relink '{}' -o relinked.paged
+```
+
+In the editor the notice after an import offers **Relink to this workbook**, and so
+does the Workbook panel while something on the pages still shows the earlier one.
 
 ## Workbook and cells
 

@@ -6,7 +6,7 @@ diataxis: explanation
 status: draft
 owner: paged-docs
 describes: [sheet]
-reviewed: "2026-12-31"
+reviewed: "2027-01-01"
 ---
 
 **In short:** `paged.sheet` is a full spreadsheet engine in Rust/WASM that lives
@@ -56,6 +56,9 @@ lowers to native `<Table>` content and is editable in-frame.
 - Also on `main`, for the release after 0.90.0: workbooks without the editor. The command
   line, scripts, jobs and MCP open an Excel, OpenDocument or CSV file, place a range or a
   chart, change cells with the recalculation that follows, and write the workbook back.
+- Also on `main`, for the release after 0.90.0: importing another workbook leaves the tables
+  and charts on the pages as they are, until you
+  [relink them](/docs/paged/commands/sheet#relink).
 - Not there: pivot tables, slicers and macros are kept in the file and not run, and
   `.xlsb` and `.xls` files are not read.
 
